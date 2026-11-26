@@ -15,8 +15,9 @@ Read this file **first** before modifying any code in `Nota`. Follow every rule 
    - Before committing, run:
      `rg -n "\.dp\b|\.sp\b|Color\(" app/src/main/java/com/xelilovth/nota/ --glob "!**/ui/theme/**"`
 2. **Liquid Glass UI Consistency**:
-   - All cards, bars, sheets, and dialogs **must** use `GlassSurface` or `GlassDialog` from `ui/components/GlassComponents.kt` (never raw `AlertDialog` or flat opaque `Surface` for modals/cards).
-   - Respect `LocalBottomContentPadding` (`Theme.kt`) on scrollable lists so content clears the floating `MiniPlayer` + `LiquidGlassBottomBar`.
+   - All cards, bars, sheets, menus, and dialogs **must** use `GlassSurface`, `GlassBottomSheet`, `GlassDropdownMenu`, or `Dialog + GlassSurface(elevated = true, blurBackdrop = true)` from `ui/components/GlassComponents.kt` (never raw `ModalBottomSheet`, `DropdownMenu`, `AlertDialog`, or flat opaque `Surface` for modals/cards).
+   - Screens hosting `GlassBottomSheet` (`NowPlayingScreen`, `PlaylistDetailScreen`, `LibraryScreen`) must provide a local `HazeState` (`hazeSource` on the screen content, `LocalHazeState` around the sheet) so backdrop blur works without self-loop bleed-through.
+   - Respect `LocalBottomContentPadding` (`Theme.kt`) on scrollable lists and bottom sheets so content clears the floating `MiniPlayer` + `LiquidGlassBottomBar`.
 3. **Architecture & DI**:
    - Clean Architecture + MVVM + Hilt (`data/` -> `domain/` -> `presentation/` + `ui/`).
    - ViewModels inject domain repositories/use cases, never Android `Context` directly (use repositories).
@@ -36,10 +37,17 @@ Read this file **first** before modifying any code in `Nota`. Follow every rule 
 - **MP3 / Audio Seek Precision (`data/media/PlaybackPlayerHolder.kt`)**:
   - Use `DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)` and `player.setSeekParameters(SeekParameters.EXACT)`.
   - **Do NOT** re-enable `Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING` — it conflicts with Xing/VBRI headers and causes inaccurate forward/backward seeks.
-- **Lyrics & Translation (`data/lyrics/LyricsRepositoryImpl.kt`)**:
-  - **Lyrics transcription (audio -> LRC)** uses Gemini (`generateLyricsWithGemini`) with Enhanced LRC (`<mm:ss.xx>`) word-level timestamps and requires the user's Gemini API key.
+- **Online Streaming & Cache (`data/online/`, `data/media/StreamCacheHolder.kt`)**:
+  - Online tracks use `nota://online/<videoId>` URIs and are resolved on-demand by `ResolvingDataSource.Factory` inside `StreamCacheHolder` (registered by `PlaybackRepositoryImpl` via `StreamCacheHolder.onlineUriResolver`). Never pass raw `nota://` URIs to `DefaultHttpDataSource` without `ResolvingDataSource`.
+  - Offline downloads support `App Internal` (`filesDir/offline_tracks/<id>.m4a`) and `Music / Nota` (`MediaStore` `Music/Nota/`).
+- **Lyrics, AI Transcription & Translation (`data/lyrics/LyricsRepositoryImpl.kt`)**:
+  - **AI Lyrics Transcription** supports **Gemini (`gemini-2.5-flash`)** (`generateLyricsWithGemini`) and **Groq Whisper (`whisper-large-v3-turbo`)** (`generateLyricsWithGroq`) with Enhanced LRC (`<mm:ss.xx>`) word-level timestamps.
+  - Tapping `Transcribe with AI` opens a provider chooser (`Gemini AI` / `Groq Whisper`) with automatic fallback to the other configured provider if the chosen one fails. Requires local/downloaded audio (`nota://` streams prompt the user to download offline first).
+  - Non-instrumental AI-generated `.lrc` files are also saved to `Android/data/com.xelilovth.nota/files/gemini_lyrics/` and exported to `Documents/Nota/Lyrics/` (Android 10+).
   - **Lyrics translation** (`translateLyrics`) must **NOT** call Gemini (to save API quota). It uses the multi-tier free online chain (**Google Translate `gtx`** -> **Lingva** -> **MyMemory**) with `inFlightTranslations` deduplication, `translationMutex`, `600ms` request throttling, ~900-char chunking, and per-language disk/memory caching (`English`, `Russian`, `Azerbaijani`, `Turkish`).
   - LRC/TTML parsing (`LyricsParser.kt`) must strip any leaked inline `[mm:ss.xx]` or `<mm:ss.xx>` timestamp tags from displayed `Line.text` and `Word.text`.
-- **Smart Playlists (`presentation/playlists/`)**:
-  - `Favorites` and `Most Played` cards open `PlaylistDetailScreen` (auto-playlist route) showing the track list rather than immediately starting playback.
+- **Home & Smart Playlists (`presentation/home/`, `presentation/playlists/`)**:
+  - `HomeViewModel` merges local library tracks with `offlineTracks` and `getCachedOnlineTracks()` (`allKnownTracks`) so online/downloaded tracks appear in `Recently Played`, `Favorites`, and `Most Played`.
+  - `Favorites` and `Most Played` on Home use `CollapsibleHomeCollectionCard` (2 tracks when collapsed, expandable via header or `Show all (N)`).
+  - `Favorites` and `Most Played` cards in `PlaylistsScreen` open `PlaylistDetailScreen` (auto-playlist route) showing the track list rather than immediately starting playback.
   - `Most Played` is sorted by cumulative listening time (`totalListeningMs`), not simple click count.

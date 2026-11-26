@@ -10,7 +10,7 @@ Never hardcode `.dp`, `.sp`, or `Color(...)` in screens or components.
   - Floating bottom chrome: `FloatingNavHorizontalPadding`, `FloatingNavBottomPadding`, `FloatingNavInnerPadding`, `FloatingMiniPlayerHeight`, `FloatingMiniPlayerGap`, `MiniPlayerPadding`
   - Player layout: `PlayerArtworkFraction` (`0.78f`), `PlayerArtworkSize`, `PlayerControlSpacing`, `PlayerControlsBottomSpacing` (`44.dp`), `PlayerBottomSafePadding` (`32.dp`), `PlayButtonSize`, `SwipeDismissThreshold`, `LyricsDragThreshold`, `LyricsScrubberHeight`
   - Lyrics typography/spacing: `LyricsLineSpacing`, `LyricsContentVerticalPadding`, `LyricsContentHorizontalPadding`, `LyricsWordHorizontalPadding`, `LyricsWordSpacing`
-- **`Color.kt`**: Dark-first glass palette (`GlassHighlight`, `GlassBorder`, `GlassSurfaceFill`, primary accent, surface variants).
+- **`Color.kt`**: Dark-first & Light glass palettes (`GlassColors`: `surfaceTint`, `surfaceElevatedTint`, `surfaceSubtleTint`, `sheetBackground`, `sheetScrim`, `borderHighlight`, `borderEdge`, ambient orbs, liquid lens tokens).
 - **`Shape.kt`**: Rounded pill/card corner radii (`AppShapes`).
 - **`Type.kt`**: `Typography` scale (`tnum` tabular numerals used for timestamps).
 - **`Theme.kt`**: Provides `NotaTheme` and `LocalBottomContentPadding` for scrollable screens to clear the floating `MiniPlayer` + `LiquidGlassBottomBar`.
@@ -19,8 +19,12 @@ Never hardcode `.dp`, `.sp`, or `Color(...)` in screens or components.
 - **`GlassSurface`** (`GlassComponents.kt`):
   - Standard container for cards, control pills, buttons, and panels.
   - Supports `shape`, `elevated`, `subtle`, `blurBackdrop`, and `onClick`.
-- **`GlassDialog`** (`GlassComponents.kt`):
-  - **Mandatory** for all modal dialogs (delete confirmations, lyrics delete confirmation, translation language picker, Gemini API key input, playlist creation/rename).
+- **`GlassBottomSheet`** (`GlassComponents.kt`):
+  - **Mandatory** for all bottom sheets (`Up Next` queue, `AddToPlaylistSheet`, `PlaylistDetailScreen` add songs). Uses `GlassSurface(elevated = true, blurBackdrop = true)` inside the Compose tree so `Haze` blurs the underlying screen without separate-window bleed-through.
+- **`GlassDropdownMenu`** (`GlassComponents.kt`):
+  - **Mandatory** for all dropdown/overflow menus (`LibraryScreen` Sort & track menu, `NowPlayingScreen` menu, `PlaylistsScreen` menu) with rounded `MaterialTheme.shapes.large`, `sheetBackground`, and gradient glass border.
+- **`GlassDialog` / `Dialog + GlassSurface`** (`GlassComponents.kt`):
+  - **Mandatory** for all modal dialogs (delete confirmations, lyrics delete confirmation, translation language picker, AI provider chooser, masked Gemini/Groq API key dialog, playlist creation/rename, `OfflineDownloadDialog`).
 - **`LiquidGlassBottomBar`** (`LiquidGlassBottomBar.kt`):
   - Floating 4-tab navigation bar (`Home`, `Playlists`, `Search`, `Library`) with animated/draggable glass lens indicator.
   - Do not overwrite drag target state with stale `selectedIndex` snaps during tab transition animations.
