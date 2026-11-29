@@ -332,36 +332,45 @@ fun SettingsScreen(
                         }
                         Icon(Icons.Outlined.Bedtime, contentDescription = "Sleep Timer")
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showGeminiKeyDialog = true }
-                            .padding(AppDimens.CardPadding),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                stringResource(R.string.lyrics_ai_keys_title),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            val keyStatus = when {
-                                geminiApiKey.isNotBlank() && groqApiKey.isNotBlank() -> "Gemini & Groq configured"
-                                geminiApiKey.isNotBlank() -> "Gemini configured"
-                                groqApiKey.isNotBlank() -> "Groq configured"
-                                else -> "Not set"
-                            }
-                            Text(
-                                keyStatus,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                }
+            }
+        }
+
+        item {
+            SectionLabel("Lyrics & AI")
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth().padding(top = AppDimens.ElementSpacing),
+                shape = MaterialTheme.shapes.large,
+                subtle = false,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showGeminiKeyDialog = true }
+                        .padding(AppDimens.CardPadding),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.lyrics_ai_keys_title),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        val keyStatus = when {
+                            geminiApiKey.isNotBlank() && groqApiKey.isNotBlank() -> "Gemini & Groq configured"
+                            geminiApiKey.isNotBlank() -> "Gemini configured"
+                            groqApiKey.isNotBlank() -> "Groq configured"
+                            else -> "Not set"
                         }
-                        Icon(
-                            Icons.Outlined.Key,
-                            contentDescription = stringResource(R.string.lyrics_ai_keys_title),
+                        Text(
+                            keyStatus,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    Icon(
+                        Icons.Outlined.Key,
+                        contentDescription = stringResource(R.string.lyrics_ai_keys_title),
+                    )
                 }
             }
         }
@@ -563,8 +572,20 @@ fun SettingsScreen(
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (discoveredFolders.isNotEmpty()) {
+                            TextButton(
+                                onClick = {
+                                    discoveredFolders.forEach { folder ->
+                                        viewModel.setFolderExcluded(folder, false)
+                                    }
+                                },
+                            ) {
+                                Text("Select all")
+                            }
+                        }
                         Button(onClick = { showFolderFilterDialog = false }) {
                             Text("Done")
                         }

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -166,13 +167,13 @@ fun PlaylistNameDialog(
                 GlassSurface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = CircleShape,
-                    subtle = true,
+                    subtle = false,
                 ) {
                     TextField(
                         value = name,
                         onValueChange = { name = it },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Collection name") },
+                        placeholder = { Text("Name") },
                         singleLine = true,
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent,
@@ -234,7 +235,13 @@ fun DeletePlaylistDialog(
                     TextButton(onClick = onDismiss) {
                         Text("Cancel")
                     }
-                    Button(onClick = onConfirm) {
+                    Button(
+                        onClick = onConfirm,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError,
+                        ),
+                    ) {
                         Text("Delete")
                     }
                 }

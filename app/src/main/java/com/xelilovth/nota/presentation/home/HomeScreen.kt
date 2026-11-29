@@ -129,31 +129,17 @@ fun HomeScreen(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing)) {
-                    GlassSurface(
-                        modifier = Modifier.size(AppDimens.ArtworkSmallSize),
-                        shape = CircleShape,
-                        subtle = true,
-                        onClick = { navController.navigate(AppRoute.homeActionRoute("search") ?: AppRoute.SEARCH) },
-                    ) {
-                        Icon(
-                            Icons.Outlined.Search,
-                            contentDescription = "Search",
-                            modifier = Modifier.align(Alignment.Center),
-                        )
-                    }
-                    GlassSurface(
-                        modifier = Modifier.size(AppDimens.ArtworkSmallSize),
-                        shape = CircleShape,
-                        subtle = true,
-                        onClick = { navController.navigate(AppRoute.homeActionRoute("settings") ?: AppRoute.SETTINGS) },
-                    ) {
-                        Icon(
-                            Icons.Outlined.Settings,
-                            contentDescription = "Settings",
-                            modifier = Modifier.align(Alignment.Center),
-                        )
-                    }
+                GlassSurface(
+                    modifier = Modifier.size(AppDimens.ArtworkSmallSize),
+                    shape = CircleShape,
+                    subtle = true,
+                    onClick = { navController.navigate(AppRoute.homeActionRoute("settings") ?: AppRoute.SETTINGS) },
+                ) {
+                    Icon(
+                        Icons.Outlined.Settings,
+                        contentDescription = "Settings",
+                        modifier = Modifier.align(Alignment.Center),
+                    )
                 }
             }
         }
@@ -366,22 +352,6 @@ private fun CollapsibleHomeCollectionCard(
                     onTrackClick(track)
                 }
             }
-            if (canExpand) {
-                TextButton(
-                    onClick = onToggleExpand,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                ) {
-                    Text(
-                        if (expanded) "Show less" else "Show all (${tracks.size})",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    Icon(
-                        imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                        contentDescription = null,
-                        modifier = Modifier.size(AppDimens.IconSizeSmall),
-                    )
-                }
-            }
         }
     }
 }
@@ -427,7 +397,15 @@ internal fun CompactTrackRow(
                 .fillMaxWidth()
                 .padding(horizontal = AppDimens.CardPadding, vertical = AppDimens.RowVerticalPadding),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
         ) {
+            TrackArtwork(
+                trackId = track.id,
+                trackUri = track.uri,
+                artworkUrl = track.artworkUrl,
+                modifier = Modifier.size(AppDimens.ArtworkSmallSize),
+                shape = MaterialTheme.shapes.small,
+            )
             Column(Modifier.weight(1f)) {
                 Text(
                     track.title,
@@ -446,7 +424,6 @@ internal fun CompactTrackRow(
             }
             if (listenDurationMs != null && listenDurationMs > 0L) {
                 Row(
-                    modifier = Modifier.padding(end = AppDimens.ElementSpacing),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(AppDimens.ShapeExtraSmall),
                 ) {
@@ -457,7 +434,7 @@ internal fun CompactTrackRow(
                         modifier = Modifier.size(AppDimens.IconSizeSmall),
                     )
                     Text(
-                        formatDuration(listenDurationMs),
+                        "${formatDuration(listenDurationMs)} ·",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

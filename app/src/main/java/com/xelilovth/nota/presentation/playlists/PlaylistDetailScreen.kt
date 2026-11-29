@@ -211,13 +211,14 @@ fun PlaylistDetailScreen(
                                     Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(AppDimens.IconSizeSmall))
                                     Text(" Play")
                                 }
-                                OutlinedButton(
-                                    onClick = { onPlayWithNotificationPermission { viewModel.playTracksShuffled(playlistTracks) } },
-                                    enabled = playlistTracks.isNotEmpty(),
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Icon(Icons.Filled.Shuffle, null, modifier = Modifier.size(AppDimens.IconSizeSmall))
-                                    Text(" Shuffle")
+                                if (playlistTracks.size > 1) {
+                                    OutlinedButton(
+                                        onClick = { onPlayWithNotificationPermission { viewModel.playTracksShuffled(playlistTracks) } },
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Icon(Icons.Filled.Shuffle, null, modifier = Modifier.size(AppDimens.IconSizeSmall))
+                                        Text(" Shuffle")
+                                    }
                                 }
                             }
                             if (customPlaylist != null && playlistTracks.isEmpty()) {

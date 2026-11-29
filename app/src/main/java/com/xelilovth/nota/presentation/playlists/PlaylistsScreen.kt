@@ -13,12 +13,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -213,10 +216,10 @@ fun PlaylistsScreen(
                 Column(modifier = Modifier.fillMaxWidth().padding(AppDimens.ScreenPadding), verticalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing)) {
                     Text("Create new", style = MaterialTheme.typography.titleLarge)
                     listOf(
-                        "New Playlist" to PlaylistCollectionType.PLAYLIST,
-                        "New Album" to PlaylistCollectionType.ALBUM,
-                        "New Folder" to PlaylistCollectionType.FOLDER,
-                    ).forEach { (label, type) ->
+                        Triple("New Playlist", PlaylistCollectionType.PLAYLIST, Icons.AutoMirrored.Outlined.PlaylistAdd),
+                        Triple("New Album", PlaylistCollectionType.ALBUM, Icons.Outlined.Album),
+                        Triple("New Folder", PlaylistCollectionType.FOLDER, Icons.Outlined.Folder),
+                    ).forEach { (label, type, icon) ->
                         GlassSurface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = MaterialTheme.shapes.medium,
@@ -227,13 +230,16 @@ fun PlaylistsScreen(
                                 showCreateDialog = true
                             },
                         ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.titleMedium,
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = AppDimens.CardPadding, vertical = AppDimens.RowVerticalPadding),
-                            )
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
+                            ) {
+                                Icon(icon, contentDescription = null, modifier = Modifier.size(AppDimens.IconSizeMedium))
+                                Text(text = label, style = MaterialTheme.typography.titleMedium)
+                            }
                         }
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -386,8 +392,10 @@ private fun CustomPlaylistRow(
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Delete") },
-                        leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
+                        text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                        leadingIcon = {
+                            Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                        },
                         onClick = {
                             menuExpanded = false
                             onDelete()

@@ -30,6 +30,8 @@ private val LightColorScheme = lightColorScheme(
     surfaceContainer = AppColors.LightSurfaceContainer,
     surfaceContainerHigh = AppColors.LightSurfaceContainerHigh,
     surfaceContainerHighest = AppColors.LightSurfaceContainerHighest,
+    error = AppColors.LightError,
+    onError = AppColors.LightOnError,
 )
 
 private val DarkColorScheme = darkColorScheme(
@@ -52,6 +54,8 @@ private val DarkColorScheme = darkColorScheme(
     surfaceContainer = AppColors.DarkSurfaceContainer,
     surfaceContainerHigh = AppColors.DarkSurfaceContainerHigh,
     surfaceContainerHighest = AppColors.DarkSurfaceContainerHighest,
+    error = AppColors.DarkError,
+    onError = AppColors.DarkOnError,
 )
 
 val LocalGlassColors = staticCompositionLocalOf { LightGlassColors }

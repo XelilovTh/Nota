@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -277,7 +278,7 @@ fun LibraryScreen(
                     GlassSurface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.medium,
-                        subtle = true,
+                        subtle = false,
                     ) {
                         TextField(
                             value = titleInput,
@@ -298,7 +299,7 @@ fun LibraryScreen(
                     GlassSurface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.medium,
-                        subtle = true,
+                        subtle = false,
                     ) {
                         TextField(
                             value = artistInput,
@@ -319,7 +320,7 @@ fun LibraryScreen(
                     GlassSurface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.medium,
-                        subtle = true,
+                        subtle = false,
                     ) {
                         TextField(
                             value = albumInput,
@@ -388,6 +389,10 @@ fun LibraryScreen(
                             Text("Cancel")
                         }
                         Button(
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError,
+                            ),
                             onClick = {
                                 deleteTargetTrack = null
                                 viewModel.deleteTrack(target) { res ->
@@ -520,11 +525,12 @@ private fun TrackRow(
                     )
                     HorizontalDivider()
                     DropdownMenuItem(
-                        text = { Text("Delete from device") },
+                        text = { Text("Delete from device", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = {
                             Icon(
                                 Icons.Outlined.DeleteOutline,
                                 contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
                             )
                         },
                         onClick = {

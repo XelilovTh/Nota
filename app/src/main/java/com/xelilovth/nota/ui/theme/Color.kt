@@ -17,6 +17,8 @@ object AppColors {
     val LightSurfaceContainer = Color(0xFFF5F5F5)
     val LightSurfaceContainerHigh = Color(0xFFEEEEEE)
     val LightSurfaceContainerHighest = Color(0xFFE5E5E5)
+    val LightError = Color(0xFFD93025)
+    val LightOnError = Color(0xFFFFFFFF)
 
     val DarkPrimary = Color(0xFFFFFFFF)
     val DarkOnPrimary = Color(0xFF0A0A0A)
@@ -31,6 +33,8 @@ object AppColors {
     val DarkSurfaceContainer = Color(0xFF181818)
     val DarkSurfaceContainerHigh = Color(0xFF202020)
     val DarkSurfaceContainerHighest = Color(0xFF282828)
+    val DarkError = Color(0xFFFF6B6B)
+    val DarkOnError = Color(0xFF1A0000)
 }
 
 @Immutable
@@ -52,12 +56,12 @@ data class GlassColors(
 
 val LightGlassColors = GlassColors(
     surfaceTint = Color(0x99FFFFFF),
-    surfaceElevatedTint = Color(0xC2FFFFFF),
+    surfaceElevatedTint = Color(0xDBFFFFFF),
     surfaceSubtleTint = Color(0x66F5F5F5),
     sheetBackground = Color(0xFFFAFAFA),
-    sheetScrim = Color(0x40000000),
-    borderHighlight = Color(0xE6FFFFFF),
-    borderEdge = Color(0x1F000000),
+    sheetScrim = Color(0x4D000000),
+    borderHighlight = Color(0xFFFFFFFF),
+    borderEdge = Color(0x2E000000),
     ambientOrbPrimary = Color(0x2E111111),
     ambientOrbSecondary = Color(0x1A555555),
     liquidLensFill = Color(0xD9FFFFFF),
@@ -68,10 +72,10 @@ val LightGlassColors = GlassColors(
 
 val DarkGlassColors = GlassColors(
     surfaceTint = Color(0x66222222),
-    surfaceElevatedTint = Color(0x9E1C1C1C),
+    surfaceElevatedTint = Color(0xB8181818),
     surfaceSubtleTint = Color(0x471E1E1E),
     sheetBackground = Color(0xFF161616),
-    sheetScrim = Color(0x66000000),
+    sheetScrim = Color(0x85000000),
     borderHighlight = Color(0x1CFFFFFF),
     borderEdge = Color(0x05FFFFFF),
     ambientOrbPrimary = Color(0x26FFFFFF),

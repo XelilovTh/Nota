@@ -88,4 +88,5 @@ object AppDimens {
     val VisualizerBarSpacing = 3.dp
     val SwipeDismissThreshold = 140.dp
     val AmbientArtworkBlur = 48.dp
+    val SheetMaxHeight = 560.dp
 }

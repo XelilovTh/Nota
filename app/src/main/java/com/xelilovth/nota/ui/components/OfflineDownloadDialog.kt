@@ -58,7 +58,7 @@ fun OfflineDownloadDialog(
                 )
                 OfflineStorageOptionRow(
                     title = "Music / Nota",
-                    subtitle = "Saved to device Music/Nota folder",
+                    subtitle = "Saved to device Music / Nota folder",
                     icon = Icons.Outlined.Folder,
                     onClick = { onSelectLocation(OfflineStorageLocation.PUBLIC_MUSIC) },
                 )

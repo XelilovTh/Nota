@@ -116,7 +116,7 @@ fun SleepTimerScreen(
             GlassSurface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.medium,
-                subtle = true,
+                subtle = false,
             ) {
                 Row(
                     modifier = Modifier

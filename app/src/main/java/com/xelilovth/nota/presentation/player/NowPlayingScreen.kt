@@ -59,6 +59,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -264,7 +265,9 @@ fun NowPlayingScreen(
             }
             Text(
                 state.track?.album?.takeIf {
-                    it.isNotBlank() && !it.equals("Unknown album", ignoreCase = true)
+                    it.isNotBlank() &&
+                        !it.equals("Unknown album", ignoreCase = true) &&
+                        !it.equals(state.track?.title, ignoreCase = true)
                 } ?: "Now Playing",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -345,9 +348,13 @@ fun NowPlayingScreen(
                         )
                         if (!state.track.isOnline && state.track.onlineId == null) {
                             DropdownMenuItem(
-                                text = { Text("Delete from device") },
+                                text = { Text("Delete from device", color = MaterialTheme.colorScheme.error) },
                                 leadingIcon = {
-                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = null)
+                                    Icon(
+                                        Icons.Outlined.DeleteOutline,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
                                 },
                                 onClick = {
                                     showTrackMenu = false
@@ -356,9 +363,13 @@ fun NowPlayingScreen(
                             )
                         } else if (isDownloaded) {
                             DropdownMenuItem(
-                                text = { Text("Remove offline download") },
+                                text = { Text("Remove offline download", color = MaterialTheme.colorScheme.error) },
                                 leadingIcon = {
-                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = null)
+                                    Icon(
+                                        Icons.Outlined.DeleteOutline,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
                                 },
                                 onClick = {
                                     showTrackMenu = false
@@ -366,11 +377,22 @@ fun NowPlayingScreen(
                                 },
                             )
                         }
+                        DropdownMenuItem(
+                            text = { Text("Settings") },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.Settings, contentDescription = null)
+                            },
+                            onClick = {
+                                showTrackMenu = false
+                                onSettings()
+                            },
+                        )
                     }
                 }
-            }
-            IconButton(onClick = onSettings) {
-                Icon(Icons.Outlined.Settings, contentDescription = "Settings")
+            } else {
+                IconButton(onClick = onSettings) {
+                    Icon(Icons.Outlined.Settings, contentDescription = "Settings")
+                }
             }
         }
 
@@ -843,6 +865,10 @@ fun NowPlayingScreen(
                             Text("Cancel")
                         }
                         Button(
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError,
+                            ),
                             onClick = {
                                 showDeleteConfirm = false
                                 viewModel.deleteTrack(activeTrack.id) { res ->
