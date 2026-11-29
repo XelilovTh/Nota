@@ -20,12 +20,16 @@ import com.xelilovth.nota.data.media.PlaybackNavigation
 import com.xelilovth.nota.data.media.PlaybackStateMapper
 import com.xelilovth.nota.data.media.StreamCacheHolder
 import com.xelilovth.nota.data.online.OnlineMusicRepositoryImpl
+import com.xelilovth.nota.domain.model.LyricsSyncType
 import com.xelilovth.nota.domain.model.PlaybackState
 import com.xelilovth.nota.domain.model.Track
+import com.xelilovth.nota.domain.model.TrackLyrics
 import com.xelilovth.nota.domain.repository.LibraryRepository
+import com.xelilovth.nota.domain.repository.LyricsRepository
 import com.xelilovth.nota.domain.repository.OnlineMusicRepository
 import com.xelilovth.nota.domain.repository.PlaybackRepository
 import com.xelilovth.nota.domain.repository.SettingsRepository
+import com.xelilovth.nota.widget.NotaWidgetProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
@@ -53,13 +57,22 @@ class PlaybackRepositoryImpl @Inject constructor(
     private val libraryRepository: LibraryRepository,
     private val settingsRepository: SettingsRepository,
     private val onlineMusicRepository: OnlineMusicRepository?,
+    private val lyricsRepository: LyricsRepository?,
 ) : PlaybackRepository {
     constructor(
         context: Context,
         player: ExoPlayer,
         libraryRepository: LibraryRepository,
         settingsRepository: SettingsRepository,
-    ) : this(context, player, libraryRepository, settingsRepository, null)
+        onlineMusicRepository: OnlineMusicRepository?,
+    ) : this(context, player, libraryRepository, settingsRepository, onlineMusicRepository, null)
+
+    constructor(
+        context: Context,
+        player: ExoPlayer,
+        libraryRepository: LibraryRepository,
+        settingsRepository: SettingsRepository,
+    ) : this(context, player, libraryRepository, settingsRepository, null, null)
 
     private val prefs = context.getSharedPreferences(PLAYBACK_PREFS_NAME, Context.MODE_PRIVATE)
     private val _playbackState = MutableStateFlow(PlaybackState())
@@ -69,6 +82,11 @@ class PlaybackRepositoryImpl @Inject constructor(
     private var progressJob: Job? = null
     private var fadeJob: Job? = null
     private var resolveJob: Job? = null
+    private var widgetLyricsJob: Job? = null
+    private var activeLyricsTrackId: Long? = null
+    private var activeTrackLyrics: TrackLyrics? = null
+    private var activeLyricsOffsetMs: Long = 0L
+    private var lastWidgetSignature: String? = null
     private val activeOnlineTracks = ConcurrentHashMap<Long, Track>()
     private val restoredTracksById = ConcurrentHashMap<Long, Track>()
     private val resolvedStreamUris = ConcurrentHashMap<Long, String>()
@@ -347,6 +365,11 @@ class PlaybackRepositoryImpl @Inject constructor(
         progressJob?.cancel()
         fadeJob?.cancel()
         resolveJob?.cancel()
+        widgetLyricsJob?.cancel()
+        activeLyricsTrackId = null
+        activeTrackLyrics = null
+        activeLyricsOffsetMs = 0L
+        lastWidgetSignature = null
         player.volume = 1.0f
         cachedMediaId = null
         cachedTrack = null
@@ -548,7 +571,7 @@ class PlaybackRepositoryImpl @Inject constructor(
             settingsRepository.addRecentTrack(track.id)
         }
         val queue = resolveCurrentQueue(tracksById)
-        _playbackState.value = PlaybackStateMapper.map(
+        val mapped = PlaybackStateMapper.map(
             playerState = player.playbackState,
             isPlaying = player.isPlaying,
             positionMs = player.currentPosition,
@@ -557,6 +580,86 @@ class PlaybackRepositoryImpl @Inject constructor(
             shuffle = player.shuffleModeEnabled,
             repeatMode = player.repeatMode,
         ).copy(errorMessage = _playbackState.value.errorMessage, queue = queue)
+        _playbackState.value = mapped
+
+        if (track != null && track.id != activeLyricsTrackId) {
+            loadWidgetLyricsForTrack(track)
+        }
+        syncWidgetWithPlayback(track, mapped.isPlaying, mapped.positionMs, mapped.durationMs)
+    }
+
+    private fun loadWidgetLyricsForTrack(track: Track) {
+        activeLyricsTrackId = track.id
+        activeTrackLyrics = null
+        activeLyricsOffsetMs = 0L
+        widgetLyricsJob?.cancel()
+        val repo = lyricsRepository ?: return
+        widgetLyricsJob = scope.launch {
+            val loaded = try {
+                repo.getLyrics(track)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            val offset = try {
+                repo.getSyncOffsetMs(track.id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                0L
+            }
+            if (activeLyricsTrackId == track.id) {
+                activeTrackLyrics = loaded
+                activeLyricsOffsetMs = offset
+                val current = _playbackState.value
+                syncWidgetWithPlayback(track, current.isPlaying, current.positionMs, current.durationMs)
+            }
+        }
+    }
+
+    private fun syncWidgetWithPlayback(
+        track: Track?,
+        isPlaying: Boolean,
+        positionMs: Long,
+        durationMs: Long,
+    ) {
+        if (track == null) return
+        val lyricLine = resolveActiveWidgetLyric(positionMs, durationMs)
+        val progressPermille = if (durationMs > 0L) {
+            ((positionMs.coerceAtLeast(0L) * 1000L) / durationMs).toInt().coerceIn(0, 1000)
+        } else {
+            0
+        }
+        val progressBucket = progressPermille / 10
+        val signature = "${track.id}|$isPlaying|$lyricLine|$progressBucket"
+        if (signature == lastWidgetSignature) return
+        lastWidgetSignature = signature
+        NotaWidgetProvider.updateWidgets(
+            context = context,
+            title = track.title,
+            artist = track.artist,
+            isPlaying = isPlaying,
+            lyricLine = lyricLine,
+            progressPermille = progressPermille,
+        )
+    }
+
+    private fun resolveActiveWidgetLyric(positionMs: Long, durationMs: Long): String? {
+        val lyrics = activeTrackLyrics ?: return null
+        if (lyrics.instrumental || lyrics.lines.isEmpty()) return null
+        return when (lyrics.syncType) {
+            LyricsSyncType.LINE, LyricsSyncType.WORD -> {
+                val effectivePos = positionMs + activeLyricsOffsetMs
+                lyrics.lines.lastOrNull { (it.startMs ?: Long.MAX_VALUE) <= effectivePos }?.text
+            }
+            LyricsSyncType.PLAIN -> {
+                if (durationMs <= 0L) return null
+                val ratio = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 0.999f)
+                val index = (ratio * lyrics.lines.size).toInt().coerceIn(0, lyrics.lines.lastIndex)
+                lyrics.lines[index].text
+            }
+        }?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     private fun savePositionSnapshot(positionOverrideMs: Long? = null) {
