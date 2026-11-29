@@ -4,6 +4,7 @@ import androidx.annotation.OptIn
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.PowerManager
 import android.os.SystemClock
 import java.io.File
 import org.json.JSONArray
@@ -15,6 +16,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.xelilovth.nota.data.media.AudioEqualizerAnalyzer
 import com.xelilovth.nota.data.media.PlaybackService
 import com.xelilovth.nota.data.media.PlaybackNavigation
 import com.xelilovth.nota.data.media.PlaybackStateMapper
@@ -80,6 +82,7 @@ class PlaybackRepositoryImpl @Inject constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var progressJob: Job? = null
+    private var widgetEqJob: Job? = null
     private var fadeJob: Job? = null
     private var resolveJob: Job? = null
     private var widgetLyricsJob: Job? = null
@@ -105,9 +108,12 @@ class PlaybackRepositoryImpl @Inject constructor(
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) {
                 startProgressUpdates()
+                startWidgetEqualizerLoop()
             } else {
                 flushListeningTime(resetTick = true)
                 progressJob?.cancel()
+                widgetEqJob?.cancel()
+                AudioEqualizerAnalyzer.reset()
                 fadeJob?.cancel()
                 player.volume = 1.0f
                 savePositionSnapshot()
@@ -363,6 +369,8 @@ class PlaybackRepositoryImpl @Inject constructor(
     override fun stopPlayback() {
         flushListeningTime(resetTick = true)
         progressJob?.cancel()
+        widgetEqJob?.cancel()
+        AudioEqualizerAnalyzer.reset()
         fadeJob?.cancel()
         resolveJob?.cancel()
         widgetLyricsJob?.cancel()
@@ -391,6 +399,21 @@ class PlaybackRepositoryImpl @Inject constructor(
     override fun setLyricsSyncActive(active: Boolean) {
         lyricsSyncActive = active
         if (active) publishState()
+    }
+
+    private fun startWidgetEqualizerLoop() {
+        if (widgetEqJob?.isActive == true) return
+        widgetEqJob = scope.launch {
+            val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            while (isActive && player.isPlaying) {
+                val screenOn = powerManager?.isInteractive != false
+                if (screenOn && NotaWidgetProvider.hasActiveWidgets(context)) {
+                    val levels = AudioEqualizerAnalyzer.nextSmoothedLevels()
+                    NotaWidgetProvider.updateEqualizerBars(context, levels, isPlaying = true)
+                }
+                delay(WIDGET_EQ_INTERVAL_MS)
+            }
+        }
     }
 
     private fun startProgressUpdates() {
@@ -626,13 +649,7 @@ class PlaybackRepositoryImpl @Inject constructor(
     ) {
         if (track == null) return
         val lyricLine = resolveActiveWidgetLyric(positionMs, durationMs)
-        val progressPermille = if (durationMs > 0L) {
-            ((positionMs.coerceAtLeast(0L) * 1000L) / durationMs).toInt().coerceIn(0, 1000)
-        } else {
-            0
-        }
-        val progressBucket = progressPermille / 10
-        val signature = "${track.id}|$isPlaying|$lyricLine|$progressBucket"
+        val signature = "${track.id}|$isPlaying|$lyricLine"
         if (signature == lastWidgetSignature) return
         lastWidgetSignature = signature
         NotaWidgetProvider.updateWidgets(
@@ -641,7 +658,6 @@ class PlaybackRepositoryImpl @Inject constructor(
             artist = track.artist,
             isPlaying = isPlaying,
             lyricLine = lyricLine,
-            progressPermille = progressPermille,
         )
     }
 
@@ -802,6 +818,7 @@ class PlaybackRepositoryImpl @Inject constructor(
 
     private companion object {
         const val LISTEN_FLUSH_THRESHOLD_MS = 2_000L
+        const val WIDGET_EQ_INTERVAL_MS = 50L
         const val PLAYBACK_PREFS_NAME = "nota_playback_state"
         const val KEY_PLAYBACK_SNAPSHOT = "playback_snapshot"
         const val MAX_PERSISTED_QUEUE_ITEMS = 100

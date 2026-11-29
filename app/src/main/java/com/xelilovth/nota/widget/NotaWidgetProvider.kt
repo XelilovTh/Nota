@@ -6,6 +6,11 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.view.View
 import android.widget.RemoteViews
 import com.xelilovth.nota.MainActivity
@@ -28,7 +33,6 @@ class NotaWidgetProvider : AppWidgetProvider() {
             artist = prefs.getString(KEY_ARTIST, null),
             isPlaying = false,
             lyricLine = prefs.getString(KEY_LYRIC, null),
-            progressPermille = prefs.getInt(KEY_PROGRESS, 0),
         )
     }
 
@@ -37,16 +41,36 @@ class NotaWidgetProvider : AppWidgetProvider() {
         private const val KEY_TITLE = "title"
         private const val KEY_ARTIST = "artist"
         private const val KEY_LYRIC = "lyric"
-        private const val KEY_PROGRESS = "progress"
         private const val REQUEST_CODE_OPEN_APP = 100
         private const val REQUEST_CODE_PREV = 101
         private const val REQUEST_CODE_PLAY_PAUSE = 102
         private const val REQUEST_CODE_NEXT = 103
+        private const val EQ_BITMAP_SIZE_PX = 96
+        private val IDLE_LEVELS = floatArrayOf(0.28f, 0.50f, 0.36f, 0.22f)
 
         @Volatile
         private var lastLyricLine: String? = null
 
         fun currentLyricLine(): String? = lastLyricLine
+
+        fun hasActiveWidgets(context: Context): Boolean {
+            val manager = AppWidgetManager.getInstance(context) ?: return false
+            val ids = manager.getAppWidgetIds(ComponentName(context, NotaWidgetProvider::class.java))
+            return ids.isNotEmpty()
+        }
+
+        fun updateEqualizerBars(context: Context, levels: FloatArray, isPlaying: Boolean) {
+            val manager = AppWidgetManager.getInstance(context) ?: return
+            val ids = manager.getAppWidgetIds(ComponentName(context, NotaWidgetProvider::class.java))
+            if (ids.isEmpty()) return
+            val partial = RemoteViews(context.packageName, R.layout.widget_nota).apply {
+                setImageViewBitmap(
+                    R.id.widget_eq,
+                    renderEqualizerBitmap(if (isPlaying) levels else IDLE_LEVELS, isPlaying),
+                )
+            }
+            manager.partiallyUpdateAppWidget(ids, partial)
+        }
 
         fun updateWidgets(
             context: Context,
@@ -54,7 +78,6 @@ class NotaWidgetProvider : AppWidgetProvider() {
             artist: String?,
             isPlaying: Boolean,
             lyricLine: String? = lastLyricLine,
-            progressPermille: Int = 0,
         ) {
             lastLyricLine = lyricLine
             context.getSharedPreferences(WIDGET_PREFS_NAME, Context.MODE_PRIVATE)
@@ -62,7 +85,6 @@ class NotaWidgetProvider : AppWidgetProvider() {
                 .putString(KEY_TITLE, title)
                 .putString(KEY_ARTIST, artist)
                 .putString(KEY_LYRIC, lyricLine)
-                .putInt(KEY_PROGRESS, progressPermille.coerceIn(0, 1000))
                 .apply()
 
             val appWidgetManager = AppWidgetManager.getInstance(context) ?: return
@@ -78,7 +100,6 @@ class NotaWidgetProvider : AppWidgetProvider() {
                 artist = artist,
                 isPlaying = isPlaying,
                 lyricLine = lyricLine,
-                progressPermille = progressPermille,
             )
         }
 
@@ -90,7 +111,6 @@ class NotaWidgetProvider : AppWidgetProvider() {
             artist: String?,
             isPlaying: Boolean,
             lyricLine: String?,
-            progressPermille: Int,
         ) {
             val cleanLyric = lyricLine?.trim()?.takeIf { it.isNotEmpty() }
             val views = RemoteViews(context.packageName, R.layout.widget_nota).apply {
@@ -110,24 +130,13 @@ class NotaWidgetProvider : AppWidgetProvider() {
                     setTextViewText(R.id.widget_lyric, cleanLyric)
                 }
 
-                setViewVisibility(
-                    R.id.widget_eq_flipper,
-                    if (isPlaying) View.VISIBLE else View.GONE,
-                )
-                setViewVisibility(
-                    R.id.widget_eq_idle,
-                    if (isPlaying) View.GONE else View.VISIBLE,
-                )
+                if (!isPlaying) {
+                    setImageViewBitmap(R.id.widget_eq, renderEqualizerBitmap(IDLE_LEVELS, isPlaying = false))
+                }
 
                 setImageViewResource(
                     R.id.widget_play_pause,
                     if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
-                )
-                setProgressBar(
-                    R.id.widget_progress,
-                    1000,
-                    progressPermille.coerceIn(0, 1000),
-                    false,
                 )
 
                 val openAppIntent = PendingIntent.getActivity(
@@ -155,6 +164,35 @@ class NotaWidgetProvider : AppWidgetProvider() {
             }
 
             appWidgetManager.updateAppWidget(appWidgetIds, views)
+        }
+
+        private fun renderEqualizerBitmap(levels: FloatArray, isPlaying: Boolean): Bitmap {
+            val size = EQ_BITMAP_SIZE_PX
+            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (isPlaying) Color.WHITE else Color.argb(179, 255, 255, 255)
+                style = Paint.Style.FILL
+            }
+            val barWidth = size * 0.11f
+            val gap = size * 0.085f
+            val totalWidth = 4 * barWidth + 3 * gap
+            val startX = (size - totalWidth) / 2f
+            val maxBarHeight = size * 0.72f
+            val minBarHeight = size * 0.16f
+            val centerY = size / 2f
+            val radius = barWidth / 2f
+            val rect = RectF()
+
+            for (i in 0 until 4) {
+                val level = levels.getOrElse(i) { 0.2f }.coerceIn(0.12f, 1f)
+                val barHeight = minBarHeight + (maxBarHeight - minBarHeight) * level
+                val left = startX + i * (barWidth + gap)
+                val top = centerY - barHeight / 2f
+                rect.set(left, top, left + barWidth, top + barHeight)
+                canvas.drawRoundRect(rect, radius, radius, paint)
+            }
+            return bitmap
         }
 
         private fun serviceActionPendingIntent(

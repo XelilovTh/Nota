@@ -90,7 +90,7 @@ class PlaybackService : Service() {
                 updateNotification()
             }
             ACTION_STOP -> {
-                NotaWidgetProvider.updateWidgets(this, null, null, false, null, 0)
+                NotaWidgetProvider.updateWidgets(this, null, null, false, null)
                 ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
@@ -143,19 +143,12 @@ class PlaybackService : Service() {
 
     private fun updateWidgetsForPlayer(player: Player) {
         val metadata = player.currentMediaItem?.mediaMetadata
-        val durationMs = player.duration.takeIf { it > 0L } ?: 0L
-        val progressPermille = if (durationMs > 0L) {
-            ((player.currentPosition.coerceAtLeast(0L) * 1000L) / durationMs).toInt().coerceIn(0, 1000)
-        } else {
-            0
-        }
         NotaWidgetProvider.updateWidgets(
             context = this,
             title = metadata?.title?.toString(),
             artist = metadata?.artist?.toString(),
             isPlaying = player.isPlaying || player.playWhenReady,
             lyricLine = NotaWidgetProvider.currentLyricLine(),
-            progressPermille = progressPermille,
         )
     }
 
