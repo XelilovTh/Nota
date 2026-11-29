@@ -1,94 +1,69 @@
+<div align="center">
+
 # Nota
 
-**Nota** is an Android music player that brings your local music library and online music discovery together in one place. It is built with Kotlin, Jetpack Compose, AndroidX Media3, and a custom Liquid Glass interface.
+**Offline-first & online-capable Android music player with a custom Liquid Glass UI.**
 
-> **Current release: v0.3.0**
-> Android 8.0 (API 26) and newer.
+[![Release](https://img.shields.io/github/v/release/XelilovTh/Nota?style=for-the-badge&color=111111&labelColor=222222)](https://github.com/XelilovTh/Nota/releases/latest)
+[![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-111111?style=for-the-badge&logo=android&logoColor=white)](https://github.com/XelilovTh/Nota/releases/latest)
+[![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-111111?style=for-the-badge&logo=kotlin&logoColor=white)](#tech-stack)
+[![Build](https://img.shields.io/github/actions/workflow/status/XelilovTh/Nota/android-build.yml?style=for-the-badge&color=111111&label=CI)](https://github.com/XelilovTh/Nota/actions)
+
+<br/>
+
+[Download Latest APK](https://github.com/XelilovTh/Nota/releases/latest) · [Report a Bug](https://github.com/XelilovTh/Nota/issues)
+
+</div>
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><b>Home</b></td>
+    <td align="center"><b>Now Playing</b></td>
+    <td align="center"><b>Synced Lyrics</b></td>
+    <td align="center"><b>Online Search</b></td>
+    <td align="center"><b>Playlists</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/home.png" alt="Home screen" width="180"/></td>
+    <td><img src="docs/screenshots/now-playing.png" alt="Now Playing screen" width="180"/></td>
+    <td><img src="docs/screenshots/lyrics.png" alt="Synced & translated lyrics" width="180"/></td>
+    <td><img src="docs/screenshots/online-search.png" alt="Online music search" width="180"/></td>
+    <td><img src="docs/screenshots/playlists.png" alt="Playlists screen" width="180"/></td>
+  </tr>
+</table>
+
+---
 
 ## Features
 
-### Music playback
-- Scan and play audio stored on your device with Android MediaStore.
-- Background playback through Media3 `MediaSessionService`, with notification and lock-screen controls.
-- Queue management, play/pause, next/previous, shuffle, repeat, and precise seeking.
-- Home-screen playback widget.
-- Sleep timer.
+| | |
+| :--- | :--- |
+| **Local & Offline Library** | Fast MediaStore scanning, folder filters, duplicate finder, tag editing, and smart sorting. |
+| **Online Streaming** | Search and stream music with NewPipe Extractor + Piped fallbacks, configurable stream cache, and offline downloads to private app storage or `Music / Nota`. |
+| **Synced & Word-Level Lyrics** | Embedded tags, `.lrc` import, online lookup (`BetterLyrics`, `LRCLIB`, `lyrics.ovh`), and multi-tier translation (`English`, `Russian`, `Azerbaijani`, `Turkish`). |
+| **AI Transcription (Optional)** | Generate word-synced Enhanced LRC from downloaded audio using **Gemini** or **Groq Whisper** with automatic `.lrc` export to `Documents/Nota/Lyrics/`. |
+| **Liquid Glass Interface** | Dark & Light glassmorphism, breathing ambient artwork backdrop, floating `MiniPlayer`, draggable `LiquidGlassBottomBar`, and `GlassBottomSheet` overlays. |
+| **Home Widget & Sleep Timer** | Real-time 4-bar audio-reactive equalizer widget with synced lyrics, Media3 background service, and configurable sleep timer. |
 
-### Online music
-- Search for online music and stream audio through NewPipe Extractor, with Piped instances as a fallback.
-- Save online tracks for offline listening.
-- Choose app-private storage or your public Music folder for offline downloads.
-- Track download progress and manage saved tracks.
+---
 
-### Library and playlists
-- Search your local library.
-- Create and manage custom playlists.
-- Favorites and Most Played smart playlists.
-- Recently Played tracking.
+## Download & Install
 
-### Lyrics and translation
-- Read embedded lyrics, import local `.lrc` files, and look up synced lyrics online through supported providers.
-- Generate word-timed lyrics from downloaded audio with **Gemini** or **Groq Whisper** (an API key from the selected provider is required).
-- Translate lyrics into English, Russian, Azerbaijani, or Turkish using the app's online translation fallback services.
+1. Download the latest signed APK from [**GitHub Releases**](https://github.com/XelilovTh/Nota/releases/latest).
+2. Open the APK on your Android device (`Android 8.0+`).
+3. If **Google Play Protect** shows a standard *"unknown developer"* prompt for sideloaded APKs, tap **More details → Install anyway**.
 
-### Interface
-- Dark-first monochrome visual identity and the Nota adaptive launcher icon.
-- Liquid Glass surfaces, floating mini-player, and animated bottom navigation.
-- System, light, and dark theme support.
+> **Optional AI Lyrics:** Open **Settings → Lyrics & AI → AI Lyrics API Keys** and add your own **Gemini** and/or **Groq** key to transcribe downloaded tracks into word-synced `.lrc` files.
 
-## Download
+---
 
-Get the latest APK from [GitHub Releases](https://github.com/XelilovTh/Nota/releases).
+## Tech Stack
 
-For this version, download **Nota-v0.3.0.apk** from the [v0.3.0 release page](https://github.com/XelilovTh/Nota/releases/tag/v0.3.0).
-
-To install manually:
-1. Download the APK to your Android device.
-2. Allow your browser or file manager to install apps from that source if Android asks.
-3. Open the downloaded APK and follow the installation steps.
-
-## Optional AI lyrics setup
-
-AI transcription is optional. To generate word-synchronized lyrics:
-1. Open Nota's lyrics controls while playing a downloaded track.
-2. Select Gemini or Groq Whisper.
-3. Add your own API key for the selected provider when prompted.
-
-API keys are user-provided inside the app. Do not commit API keys or other credentials to this repository.
-
-## Tech stack
-
-- **Language:** Kotlin
-- **UI:** Jetpack Compose, Material 3, Haze
-- **Playback:** AndroidX Media3 / ExoPlayer and MediaSession
+- **UI:** Kotlin, Jetpack Compose, Material 3, Haze (backdrop blur)
+- **Media:** AndroidX Media3 (`ExoPlayer`, `SimpleCache`, `MediaSessionService`, `TeeAudioProcessor`)
 - **Architecture:** Clean Architecture, MVVM, Hilt
-- **Online extraction:** NewPipe Extractor with Piped fallback
-- **Build:** Gradle Kotlin DSL, Version Catalog, JDK 17
-- **Android:** minSdk 26, targetSdk 35
-
-## Project structure
-
-- `data/` — MediaStore, playback service, online music, lyrics, and repository implementations.
-- `domain/` — Models, repository contracts, and use cases.
-- `presentation/` — Compose screens and ViewModels.
-- `ui/theme/` — Centralized colors, typography, shapes, and dimensions.
-- `ui/components/` — Reusable glass components and playback UI.
-- `di/` — Hilt dependency-injection modules.
-- `widget/` — Android home-screen music widget.
-
-## Build and verification
-
-Build, lint, and test commands:
-
-```bash
-./gradlew --no-daemon assembleDebug
-./gradlew --no-daemon lint
-./gradlew --no-daemon testDebugUnitTest
-./gradlew --no-daemon assembleRelease
-```
-
-GitHub Actions runs the debug build, lint, unit tests, signed release build, and APK signature verification on pushes and pull requests. Build artifacts and reports are available from the [Actions page](https://github.com/XelilovTh/Nota/actions).
-
-## License
-
-No license has been specified for this repository yet. All rights remain with the project owner unless a license is added.
+- **Online:** NewPipe Extractor, Piped HTTP fallback
