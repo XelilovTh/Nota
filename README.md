@@ -1,7 +1,7 @@
 # Nota — Local & Online Android Music Player
 
 <p align="center">
-  <img src="docs/nota-banner.svg" alt="Nota — Liquid Glass Music Player" width="100%"/>
+  <img src="docs/nota-banner.jpg" alt="Nota — Liquid Glass Music Player" width="100%"/>
 </p>
 
 <p align="center">
