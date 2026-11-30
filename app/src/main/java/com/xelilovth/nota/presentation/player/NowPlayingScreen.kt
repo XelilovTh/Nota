@@ -859,9 +859,18 @@ fun NowPlayingScreen(
                         .padding(AppDimens.ScreenPadding),
                     verticalArrangement = Arrangement.spacedBy(AppDimens.SectionSpacing),
                 ) {
-                    Text("Delete from device", style = MaterialTheme.typography.titleLarge)
+                    val removingOfflineCopy = activeTrack.onlineId != null &&
+                        activeTrack.onlineId in downloadedOnlineIds
                     Text(
-                        "Delete \"${activeTrack.title}\" permanently from your device storage?",
+                        if (removingOfflineCopy) "Remove offline download" else "Delete from device",
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    Text(
+                        if (removingOfflineCopy) {
+                            "Remove the saved copy of \"${activeTrack.title}\"? You can still stream it online."
+                        } else {
+                            "Delete \"${activeTrack.title}\" permanently from your device storage?"
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1138,11 +1147,11 @@ private fun CircularArcPlayerArt(
     modifier: Modifier = Modifier,
 ) {
     val activeColor = MaterialTheme.colorScheme.primary
-    val trackColor = if (LocalGlassColors.current.subtleRowBorder) {
-        MaterialTheme.colorScheme.outline
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)
-    }
+    // The light-theme outline token was nearly invisible on the light glass background, so the
+    // unplayed part of the ring disappeared; derive it from onSurface in both themes.
+    val trackColor = MaterialTheme.colorScheme.onSurface.copy(
+        alpha = if (LocalGlassColors.current.subtleRowBorder) 0.18f else 0.22f,
+    )
     var latestProgress by remember { mutableFloatStateOf(progress) }
     latestProgress = progress
 

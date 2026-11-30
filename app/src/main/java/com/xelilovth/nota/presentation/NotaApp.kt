@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -171,9 +172,13 @@ fun NotaApp() {
         LocalModalOverlayTracker provides modalOverlayTracker,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+            // While the modal player covers the screen, keep the content behind it out of the
+            // accessibility tree so TalkBack does not read or focus hidden controls.
+            val hiddenBehindPlayer = if (isPlayerOpen) Modifier.clearAndSetSemantics {} else Modifier
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(hiddenBehindPlayer)
                     .hazeSource(state = hazeState),
             ) {
                 val ambientState by remember(playerViewModel) {
@@ -279,6 +284,7 @@ fun NotaApp() {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .then(hiddenBehindPlayer)
                     .navigationBarsPadding()
                     .padding(bottom = AppDimens.FloatingNavBottomPadding),
             ) {

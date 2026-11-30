@@ -37,6 +37,7 @@ class SearchViewModel @Inject constructor(
     val onlineError: StateFlow<String?> = _onlineError.asStateFlow()
 
     private var searchJob: Job? = null
+    private var lastSuccessfulQuery: String? = null
 
     fun play(track: Track, queue: List<Track>) {
         playTrack(track, queue)
@@ -44,9 +45,13 @@ class SearchViewModel @Inject constructor(
 
     fun searchOnline(query: String) {
         val trimmed = query.trim()
+        // Returning to the Search tab re-runs the screen's effect; don't refetch (and flash a
+        // spinner over) results we already have for the same query.
+        if (trimmed.isNotBlank() && trimmed == lastSuccessfulQuery && _onlineResults.value.isNotEmpty()) return
         searchJob?.cancel()
         if (trimmed.isBlank()) {
             _onlineResults.value = emptyList()
+            lastSuccessfulQuery = null
             _isSearchingOnline.value = false
             _onlineError.value = null
             return
@@ -58,6 +63,7 @@ class SearchViewModel @Inject constructor(
             _isSearchingOnline.value = false
             result.onSuccess { tracks ->
                 _onlineResults.value = tracks
+                lastSuccessfulQuery = trimmed
             }.onFailure {
                 _onlineError.value = "Could not load online results"
             }

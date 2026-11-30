@@ -1,5 +1,7 @@
 package com.xelilovth.nota.presentation.playlists
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,8 +64,16 @@ fun PlaylistDetailScreen(
     val customPlaylists by viewModel.customPlaylists.collectAsStateWithLifecycle()
     val favoriteTracks by viewModel.favoriteTracks.collectAsStateWithLifecycle()
     val mostPlayedTracks by viewModel.mostPlayedTracks.collectAsStateWithLifecycle()
-    val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
-    val activeTrackId = playbackState.track?.id
+    // Only the active track and play state matter here; collecting the whole PlaybackState
+    // recomposed this screen on every progress tick (4-20x per second) while music played.
+    val activePlayback by remember(viewModel) {
+        viewModel.playbackState
+            .map { it.track?.id to it.isPlaying }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(
+        initialValue = viewModel.playbackState.value.let { it.track?.id to it.isPlaying },
+    )
+    val activeTrackId = activePlayback.first
 
     val isSmartFavorites = playlistId == "smart:favorites"
     val isSmartMostPlayed = playlistId == "smart:most_played"
@@ -263,7 +273,7 @@ fun PlaylistDetailScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            if (isCurrent && playbackState.isPlaying) {
+                            if (isCurrent && activePlayback.second) {
                                 Icon(
                                     Icons.Outlined.GraphicEq,
                                     contentDescription = "Playing",

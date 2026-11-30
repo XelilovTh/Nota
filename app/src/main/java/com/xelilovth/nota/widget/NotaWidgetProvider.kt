@@ -202,8 +202,11 @@ class NotaWidgetProvider : AppWidgetProvider() {
         ): PendingIntent {
             val intent = Intent(context, PlaybackService::class.java).apply {
                 this.action = action
+                putExtra(PlaybackService.EXTRA_STARTED_AS_FOREGROUND, true)
             }
-            return PendingIntent.getService(
+            // A foreground-service start from a widget tap is allowed even when the app process is
+            // not running; a plain getService() start was rejected ("Background start not allowed").
+            return PendingIntent.getForegroundService(
                 context,
                 requestCode,
                 intent,

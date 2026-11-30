@@ -76,6 +76,19 @@ class PlaybackService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val player = PlaybackPlayerHolder.get(applicationContext)
+        // Widget buttons start this service with startForegroundService (a plain background
+        // startService is rejected once the app process is gone), so startForeground must be
+        // called promptly. Resolving the repository first restores the saved session.
+        val startedAsForeground = intent != null &&
+            intent.getBooleanExtra(EXTRA_STARTED_AS_FOREGROUND, false) &&
+            intent.action in MEDIA_ACTIONS
+        val wasPlaying = player.isPlaying
+        if (startedAsForeground) {
+            playbackRepositoryOrNull()
+            startForegroundWithNotification(
+                if (player.mediaItemCount > 0) buildMediaNotification(player) else buildIdleNotification(),
+            )
+        }
         when (intent?.action) {
             ACTION_PLAY_PAUSE -> {
                 val repository = playbackRepositoryOrNull()
@@ -126,6 +139,20 @@ class PlaybackService : Service() {
                 } else {
                     startForegroundWithNotification(buildMediaNotification(player))
                     updateWidgetsForPlayer(player)
+                }
+            }
+        }
+        if (startedAsForeground) {
+            val playbackRequested = intent?.action == ACTION_PLAY_PAUSE && !wasPlaying
+            when {
+                player.mediaItemCount == 0 -> {
+                    ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                    stopSelf(startId)
+                }
+                // Stay foreground while starting playback (online streams resolve asynchronously);
+                // otherwise keep the notification but let the service leave the foreground.
+                !(player.isPlaying || player.playWhenReady || playbackRequested) -> {
+                    ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
                 }
             }
         }
@@ -235,6 +262,14 @@ class PlaybackService : Service() {
         return builder.build()
     }
 
+    private fun buildIdleNotification(): Notification =
+        NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle(getString(R.string.app_name))
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOngoing(false)
+            .build()
+
     private fun buildErrorNotification(): Notification =
         NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
@@ -297,6 +332,8 @@ class PlaybackService : Service() {
         const val ACTION_PREVIOUS = "com.xelilovth.nota.ACTION_PREVIOUS"
         const val ACTION_STOP = "com.xelilovth.nota.ACTION_STOP"
         const val ACTION_UPDATE = "com.xelilovth.nota.ACTION_UPDATE"
+        const val EXTRA_STARTED_AS_FOREGROUND = "com.xelilovth.nota.EXTRA_STARTED_AS_FOREGROUND"
+        private val MEDIA_ACTIONS = setOf(ACTION_PLAY_PAUSE, ACTION_NEXT, ACTION_PREVIOUS)
     }
 }
 

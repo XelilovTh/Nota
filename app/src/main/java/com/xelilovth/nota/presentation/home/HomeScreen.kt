@@ -1,5 +1,7 @@
 package com.xelilovth.nota.presentation.home
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -85,13 +87,21 @@ fun HomeScreen(
     }
     var permissionDenied by remember { mutableStateOf(false) }
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
-    val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
+    // Only the active track and play state matter here; collecting the whole PlaybackState
+    // recomposed this screen on every progress tick (4-20x per second) while music played.
+    val activePlayback by remember(viewModel) {
+        viewModel.playbackState
+            .map { it.track?.id to it.isPlaying }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(
+        initialValue = viewModel.playbackState.value.let { it.track?.id to it.isPlaying },
+    )
     val recentlyPlayed by viewModel.recentlyPlayed.collectAsStateWithLifecycle()
     val favoriteTrackIds by viewModel.favoriteTrackIds.collectAsStateWithLifecycle()
     val favoriteTracks by viewModel.favoriteTracks.collectAsStateWithLifecycle()
     val mostPlayedTracks by viewModel.mostPlayedTracks.collectAsStateWithLifecycle()
     val listenDurationsMs by viewModel.listenDurationsMs.collectAsStateWithLifecycle()
-    val activeTrackId = playbackState.track?.id
+    val activeTrackId = activePlayback.first
     val isScanning by libraryViewModel.isScanning.collectAsStateWithLifecycle()
     var favoritesExpanded by rememberSaveable { mutableStateOf(false) }
     var mostPlayedExpanded by rememberSaveable { mutableStateOf(false) }
@@ -212,7 +222,7 @@ fun HomeScreen(
                     CompactTrackRow(
                         track = track,
                         isCurrent = track.id == activeTrackId,
-                        isPlaying = track.id == activeTrackId && playbackState.isPlaying,
+                        isPlaying = track.id == activeTrackId && activePlayback.second,
                         isFavorite = track.id in favoriteTrackIds,
                         onToggleFavorite = { viewModel.toggleFavorite(track.id) },
                     ) {
@@ -240,7 +250,7 @@ fun HomeScreen(
                         onToggleExpand = { favoritesExpanded = !favoritesExpanded },
                         onPlayAll = { onPlayWithNotificationPermission { viewModel.playTracks(favoriteTracks) } },
                         activeTrackId = activeTrackId,
-                        isPlaying = playbackState.isPlaying,
+                        isPlaying = activePlayback.second,
                         favoriteTrackIds = favoriteTrackIds,
                         onToggleFavorite = viewModel::toggleFavorite,
                         onTrackClick = { track ->
@@ -259,7 +269,7 @@ fun HomeScreen(
                         onToggleExpand = { mostPlayedExpanded = !mostPlayedExpanded },
                         onPlayAll = { onPlayWithNotificationPermission { viewModel.playTracks(mostPlayedTracks) } },
                         activeTrackId = activeTrackId,
-                        isPlaying = playbackState.isPlaying,
+                        isPlaying = activePlayback.second,
                         favoriteTrackIds = favoriteTrackIds,
                         listenDurationsMs = listenDurationsMs,
                         onToggleFavorite = viewModel::toggleFavorite,
