@@ -108,8 +108,8 @@ fun LibraryScreen(
 
     val sortedTracks = remember(tracks, sortOrder) {
         when (sortOrder) {
-            LibrarySort.TITLE -> tracks.sortedWith(compareBy(localeCollator) { it.title })
-            LibrarySort.ARTIST -> tracks.sortedWith(compareBy(localeCollator) { it.artist })
+            LibrarySort.TITLE -> tracks.sortedWith(compareBy<Track, String>(localeCollator) { it.title })
+            LibrarySort.ARTIST -> tracks.sortedWith(compareBy<Track, String>(localeCollator) { it.artist })
             LibrarySort.DURATION -> tracks.sortedByDescending { it.durationMs }
         }
     }
