@@ -9,6 +9,7 @@ Bu fayl layihə üzərində işləyən bütün agentlər və developerlər üç�
 - **Bütün düymələr real funksiya daşımalıdır:** Hazır funksiyanı yerinə yetirməyən placeholder düymə buraxmayın.
 - **Player & Lyrics qaydaları:**
   - `NowPlayingScreen` `NotaApp.kt` içində modal overlay kimi saxlanılır (`NavHost` route-una qaytarılmır).
+  - **Naviqasiya:** ekranı yığına əlavə edən hər keçid yalnız `navController.navigateSingle(route)` ilə edilir (alt panel tab keçidləri istisnadır). Sadə `navigate(route)` player overlay-indən eyni ekranı yığında təkrarlayır.
   - Mahnı sözlərinin tərcüməsi Gemini API limitini xərcləməmək üçün yalnız ödənişsiz onlayn tərcümə zənciri (`Google Translate gtx` -> `Lingva` -> `MyMemory`) ilə aparılır; Gemini yalnız audio-dan söz çıxarma (`generateLyricsWithGemini`) üçün istifadə olunur.
   - `PlaybackPlayerHolder` üzərində `SeekParameters.EXACT` və `setConstantBitrateSeekingEnabled(true)` qorunur (`FLAG_ENABLE_INDEX_SEEKING` əlavə edilmir).
 

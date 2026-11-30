@@ -203,7 +203,7 @@ fun NotaApp() {
                     composable(AppRoute.HOME) { HomeScreen(navController, onPlayWithNotificationPermission = requestPlaybackPermission) }
                     composable(AppRoute.PLAYLISTS) {
                         PlaylistsScreen(
-                            onOpenPlaylist = { playlistId -> navController.navigate(AppRoute.playlistDetail(playlistId)) },
+                            onOpenPlaylist = { playlistId -> navController.navigateSingle(AppRoute.playlistDetail(playlistId)) },
                         )
                     }
                     composable(
@@ -391,9 +391,14 @@ fun NotaApp() {
 }
 
 /**
- * Opens a screen so it exists at most once in the back stack. Settings and Sleep Timer can be
- * opened again from the modal player while already on the stack; a plain navigate() stacked
- * duplicates, so Back kept returning to the same screen.
+ * The only way to push a screen onto the back stack (bottom-bar tab switches keep their own
+ * save/restore options). Guarantees a destination exists at most once in the stack.
+ *
+ * Root cause it guards against: the Now Playing player is a modal overlay drawn above the NavHost,
+ * so the back stack stays as it was while the player is open. Opening Settings, Sleep Timer, etc.
+ * from the player with a plain navigate() pushed another copy on top of the one already there,
+ * and Back kept returning to the same screen. popUpTo(route, inclusive) removes the existing copy
+ * (and anything above it) first; launchSingleTop also absorbs double taps.
  */
 internal fun NavController.navigateSingle(route: String) {
     navigate(route) {

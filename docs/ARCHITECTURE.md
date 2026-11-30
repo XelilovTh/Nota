@@ -59,6 +59,8 @@ com.xelilovth.nota
   - **Not inside `NavHost`**: Using a single `Animatable` eliminates the snap-back race condition between `NavHost` exit transitions and screen-level drag offsets.
   - `BackHandler(enabled = isPlayerOpen)` closes the overlay smoothly.
   - Both the root `NowPlayingScreen` container and `LyricsSwipeHint` forward downward drags to `onVerticalDrag` / `onVerticalDragEnd` / `onVerticalDragCancel`.
+- **Navigation rule — `navigateSingle(route)` only**: Because the player overlay sits above the `NavHost`, the back stack is unchanged while it is open. Every push onto the back stack must use `NavController.navigateSingle(route)` (`popUpTo(route) { inclusive = true }` + `launchSingleTop`) so a destination exists at most once; a plain `navigate(route)` from the player stacked duplicate Settings / Sleep Timer screens and Back kept reopening them. Only bottom-bar tab switches use their own `saveState` / `restoreState` options.
+- **Orientation**: `MainActivity` is locked to portrait (the floating chrome and player are designed for a tall viewport).
 
 ## 4. Lyrics & Translation Pipeline (`data/lyrics/`)
 - **`LyricsParser.kt`**:
