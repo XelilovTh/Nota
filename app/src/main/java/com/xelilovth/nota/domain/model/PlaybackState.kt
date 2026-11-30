@@ -10,6 +10,8 @@ data class PlaybackState(
     val repeatMode: RepeatMode = RepeatMode.OFF,
     val errorMessage: String? = null,
     val queue: List<Track> = emptyList(),
+    /** Playback was requested but the player is still loading/buffering (e.g. an online stream). */
+    val isBuffering: Boolean = false,
 )
 
 enum class RepeatMode { OFF, ALL, ONE }

@@ -666,11 +666,19 @@ fun NowPlayingScreen(
                     modifier = Modifier.size(AppDimens.PlayButtonSize),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = if (state.isPlaying) "Pause" else "Play",
-                            modifier = Modifier.size(AppDimens.IconSizeLarge),
-                        )
+                        if (state.isBuffering) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(AppDimens.IconSizeLarge),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = AppDimens.BorderWidth,
+                            )
+                        } else {
+                            Icon(
+                                if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = if (state.isPlaying) "Pause" else "Play",
+                                modifier = Modifier.size(AppDimens.IconSizeLarge),
+                            )
+                        }
                     }
                 }
                 IconButton(onClick = {

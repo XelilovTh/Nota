@@ -61,6 +61,7 @@ import androidx.navigation.NavController
 import com.xelilovth.nota.domain.model.AutoPlaylist
 import com.xelilovth.nota.domain.model.Track
 import com.xelilovth.nota.presentation.AppRoute
+import com.xelilovth.nota.presentation.navigateSingle
 import com.xelilovth.nota.presentation.library.LibraryViewModel
 import com.xelilovth.nota.ui.components.GlassSurface
 import com.xelilovth.nota.ui.components.TrackArtwork
@@ -143,7 +144,7 @@ fun HomeScreen(
                     modifier = Modifier.size(AppDimens.ArtworkSmallSize),
                     shape = CircleShape,
                     subtle = true,
-                    onClick = { navController.navigate(AppRoute.homeActionRoute("settings") ?: AppRoute.SETTINGS) },
+                    onClick = { navController.navigateSingle(AppRoute.homeActionRoute("settings") ?: AppRoute.SETTINGS) },
                 ) {
                     Icon(
                         Icons.Outlined.Settings,

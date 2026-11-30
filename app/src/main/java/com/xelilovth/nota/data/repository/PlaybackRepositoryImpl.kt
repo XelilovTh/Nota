@@ -84,7 +84,6 @@ class PlaybackRepositoryImpl @Inject constructor(
     private var progressJob: Job? = null
     private var widgetEqJob: Job? = null
     private var fadeJob: Job? = null
-    private var resolveJob: Job? = null
     private var widgetLyricsJob: Job? = null
     private var activeLyricsTrackId: Long? = null
     private var activeTrackLyrics: TrackLyrics? = null
@@ -92,16 +91,8 @@ class PlaybackRepositoryImpl @Inject constructor(
     private var lastWidgetSignature: String? = null
     private val activeOnlineTracks = ConcurrentHashMap<Long, Track>()
     private val restoredTracksById = ConcurrentHashMap<Long, Track>()
-    private val resolvedStreamUris = ConcurrentHashMap<Long, String>()
     private var cachedMediaId: Long? = null
     private var cachedTrack: Track? = null
-    /**
-     * Online track the user selected whose stream URL is still being resolved. While set, the
-     * player still holds the previous queue, so published state must come from here instead of
-     * from the player (otherwise the UI snaps back to the previous song every progress tick).
-     */
-    private var pendingOnlineTrack: Track? = null
-    private var pendingOnlineQueue: List<Track> = emptyList()
     private var lastRecordedRecentTrackId: Long? = null
     private var listeningTrackId: Long? = null
     private var lastListeningTickMs: Long = 0L
@@ -211,67 +202,22 @@ class PlaybackRepositoryImpl @Inject constructor(
         val index = if (selectedIndex >= 0) selectedIndex else 0
         val activeTrack = tracks[index]
         val clampedStartMs = startPositionMs.coerceAtLeast(0L)
-        resolveJob?.cancel()
-
         if (activeTrack.isOnline && activeTrack.uri.startsWith(OnlineMusicRepositoryImpl.ONLINE_URI_PREFIX)) {
             val onlineId = activeTrack.onlineId ?: OnlineMusicRepositoryImpl.extractOnlineId(activeTrack.uri)
             if (onlineId == null) {
                 _playbackState.value = _playbackState.value.copy(errorMessage = "Invalid online track")
                 return
             }
-            pendingOnlineTrack = activeTrack
-            pendingOnlineQueue = tracks
-            if (player.isPlaying) player.pause()
-            cachedMediaId = activeTrack.id
-            cachedTrack = activeTrack
-            _playbackState.value = _playbackState.value.copy(
-                track = activeTrack,
-                isPlaying = false,
-                positionMs = clampedStartMs,
-                durationMs = activeTrack.durationMs,
-                errorMessage = null,
-                queue = tracks,
-            )
-            savePlaybackSnapshot(clampedStartMs, activeTrack, tracks)
-            resolveJob = scope.launch {
-                val resolvedUri = try {
-                    onlineMusicRepository?.resolveStreamUrl(onlineId)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    null
-                }
-                if (resolvedUri.isNullOrBlank()) {
-                    _playbackState.value = _playbackState.value.copy(
-                        isPlaying = false,
-                        errorMessage = "Could not load online stream",
-                    )
-                    return@launch
-                }
-                resolvedStreamUris[activeTrack.id] = resolvedUri
-                val mediaItems = tracks.map { item ->
-                    val effectiveUri = resolvedStreamUris[item.id] ?: item.uri
-                    toMediaItem(item, effectiveUri)
-                }
-                pendingOnlineTrack = null
-                pendingOnlineQueue = emptyList()
-                player.setMediaItems(mediaItems, index, clampedStartMs)
-                player.prepare()
-                player.play()
-                ensurePlaybackServiceStarted()
-                publishState()
-                savePlaybackSnapshot(clampedStartMs)
-            }
-            return
         }
 
-        val mediaItems = tracks.map { item ->
-            toMediaItem(item, resolvedStreamUris[item.id] ?: item.uri)
-        }
+        // Online tracks are handed to the player as their stable nota://online/<id> URIs, exactly
+        // like the rest of the queue: StreamCacheHolder's ResolvingDataSource resolves the stream
+        // on the loader thread. The player (and so the media session, notification and widget)
+        // switches to the new track immediately, and the stream cache is keyed by the nota://
+        // URI, which lets "Save for offline" reuse the bytes already streamed.
+        val mediaItems = tracks.map { item -> toMediaItem(item) }
         if (mediaItems.isEmpty()) return
 
-        pendingOnlineTrack = null
-        pendingOnlineQueue = emptyList()
         _playbackState.value = _playbackState.value.copy(errorMessage = null)
         player.setMediaItems(mediaItems, index, clampedStartMs)
         player.prepare()
@@ -286,15 +232,6 @@ class PlaybackRepositoryImpl @Inject constructor(
             player.pause()
             savePositionSnapshot()
             publishState()
-            return
-        }
-
-        pendingOnlineTrack?.let { pending ->
-            // Still resolving: ignore. Resolution failed: retry the selected online track
-            // rather than resuming the previous song the player still holds.
-            if (resolveJob?.isActive != true) {
-                playTrackInternal(pending, pendingOnlineQueue.ifEmpty { listOf(pending) }, 0L)
-            }
             return
         }
 
@@ -315,15 +252,7 @@ class PlaybackRepositoryImpl @Inject constructor(
         val isEnded = player.playbackState == Player.STATE_ENDED
         val needsOnlineReResolve = activeTrack != null &&
             (activeTrack.isOnline || activeTrack.uri.startsWith(OnlineMusicRepositoryImpl.ONLINE_URI_PREFIX)) &&
-            (
-                player.playerError != null ||
-                    (
-                        needsPrepare && (
-                            resolvedStreamUris[activeTrack.id] == null ||
-                                currentItemUri.startsWith(OnlineMusicRepositoryImpl.ONLINE_URI_PREFIX)
-                            )
-                        )
-                )
+            player.playerError != null
         val upgradedToOffline = activeTrack != null &&
             !activeTrack.isOnline &&
             !activeTrack.uri.startsWith(OnlineMusicRepositoryImpl.ONLINE_URI_PREFIX) &&
@@ -331,9 +260,6 @@ class PlaybackRepositoryImpl @Inject constructor(
             needsPrepare
 
         if (needsOnlineReResolve || upgradedToOffline) {
-            if (player.playerError != null && activeTrack != null) {
-                resolvedStreamUris.remove(activeTrack.id)
-            }
             val resumePos = if (isEnded) 0L else player.currentPosition.coerceAtLeast(0L)
             val queue = resolveCurrentQueue().ifEmpty { listOfNotNull(activeTrack) }
             if (activeTrack != null && queue.isNotEmpty()) {
@@ -355,7 +281,6 @@ class PlaybackRepositoryImpl @Inject constructor(
     }
 
     override fun skipNext() {
-        if (skipWithinPendingQueue(1)) return
         if (player.hasNextMediaItem()) {
             player.seekToNextMediaItem()
             if (crossfadeSeconds > 0 && player.isPlaying) startFadeIn()
@@ -364,28 +289,17 @@ class PlaybackRepositoryImpl @Inject constructor(
         savePlaybackSnapshot(player.currentPosition.coerceAtLeast(0L))
     }
     override fun skipPrevious() {
-        if (skipWithinPendingQueue(-1)) return
         PlaybackNavigation.skipPrevious(player)
         if (crossfadeSeconds > 0 && player.isPlaying) startFadeIn()
         publishState()
         savePlaybackSnapshot(player.currentPosition.coerceAtLeast(0L))
     }
     override fun seekTo(positionMs: Long) {
-        if (pendingOnlineTrack != null) return
         val coerced = positionMs.coerceAtLeast(0L)
         player.seekTo(coerced)
         savePositionSnapshot(coerced)
         publishState()
     }
-    /** Skips relative to the pending online selection; returns false when nothing is pending. */
-    private fun skipWithinPendingQueue(delta: Int): Boolean {
-        val pending = pendingOnlineTrack ?: return false
-        val queue = pendingOnlineQueue
-        val target = queue.getOrNull(queue.indexOfFirst { it.id == pending.id } + delta)
-        if (target != null) playTrackInternal(target, queue, 0L)
-        return true
-    }
-
     override fun toggleShuffle() {
         player.shuffleModeEnabled = !player.shuffleModeEnabled
         publishState()
@@ -407,9 +321,6 @@ class PlaybackRepositoryImpl @Inject constructor(
         widgetEqJob?.cancel()
         AudioEqualizerAnalyzer.reset()
         fadeJob?.cancel()
-        resolveJob?.cancel()
-        pendingOnlineTrack = null
-        pendingOnlineQueue = emptyList()
         widgetLyricsJob?.cancel()
         activeLyricsTrackId = null
         activeTrackLyrics = null
@@ -624,16 +535,6 @@ class PlaybackRepositoryImpl @Inject constructor(
         }
 
     private fun publishState() {
-        pendingOnlineTrack?.let { pending ->
-            _playbackState.value = _playbackState.value.copy(
-                track = pending,
-                isPlaying = false,
-                durationMs = pending.durationMs,
-                queue = pendingOnlineQueue,
-            )
-            syncWidgetWithPlayback(pending, isPlaying = false, positionMs = 0L, durationMs = pending.durationMs)
-            return
-        }
         val tracksById = buildTracksById()
         val track = resolveCurrentTrack(tracksById)
         if (track != null && track.id != lastRecordedRecentTrackId) {
@@ -649,6 +550,7 @@ class PlaybackRepositoryImpl @Inject constructor(
             track = track,
             shuffle = player.shuffleModeEnabled,
             repeatMode = player.repeatMode,
+            playWhenReady = player.playWhenReady,
         ).copy(errorMessage = _playbackState.value.errorMessage, queue = queue)
         _playbackState.value = mapped
 
@@ -726,8 +628,6 @@ class PlaybackRepositoryImpl @Inject constructor(
     }
 
     private fun savePositionSnapshot(positionOverrideMs: Long? = null) {
-        // The player's position belongs to the previous song while an online track resolves.
-        if (pendingOnlineTrack != null) return
         val track = resolveCurrentTrack() ?: _playbackState.value.track ?: cachedTrack ?: return
         val positionMs = (positionOverrideMs ?: player.currentPosition).coerceAtLeast(0L)
         savePlaybackSnapshot(positionMs, track, resolveCurrentQueue())
@@ -738,7 +638,6 @@ class PlaybackRepositoryImpl @Inject constructor(
         activeTrackOverride: Track? = null,
         queueOverride: List<Track>? = null,
     ) {
-        if (pendingOnlineTrack != null && activeTrackOverride == null) return
         val activeTrack = activeTrackOverride ?: resolveCurrentTrack() ?: _playbackState.value.track ?: cachedTrack ?: return
         val rawQueue = queueOverride?.takeIf { it.isNotEmpty() } ?: resolveCurrentQueue().ifEmpty { listOf(activeTrack) }
         val boundedQueue = boundQueueAroundTrack(rawQueue, activeTrack.id, MAX_PERSISTED_QUEUE_ITEMS)

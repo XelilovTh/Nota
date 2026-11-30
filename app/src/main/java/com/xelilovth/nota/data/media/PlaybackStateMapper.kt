@@ -14,6 +14,7 @@ internal object PlaybackStateMapper {
         track: Track?,
         shuffle: Boolean,
         repeatMode: Int,
+        playWhenReady: Boolean = false,
     ): PlaybackState = PlaybackState(
         track = track,
         isPlaying = playerState == Player.STATE_READY && isPlaying,
@@ -25,5 +26,6 @@ internal object PlaybackStateMapper {
             Player.REPEAT_MODE_ONE -> RepeatMode.ONE
             else -> RepeatMode.OFF
         },
+        isBuffering = playWhenReady && playerState == Player.STATE_BUFFERING,
     )
 }

@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -240,7 +241,7 @@ fun NotaApp() {
                     composable(AppRoute.SETTINGS) {
                         SettingsScreen(
                             onBack = { navController.popBackStack() },
-                            onOpenSleepTimer = { navController.navigate(AppRoute.SLEEP_TIMER) },
+                            onOpenSleepTimer = { navController.navigateSingle(AppRoute.SLEEP_TIMER) },
                         )
                     }
                     composable(AppRoute.SLEEP_TIMER) {
@@ -350,11 +351,11 @@ fun NotaApp() {
                             onBack = { isPlayerOpen = false },
                             onSleepTimer = {
                                 isPlayerOpen = false
-                                navController.navigate(AppRoute.SLEEP_TIMER)
+                                navController.navigateSingle(AppRoute.SLEEP_TIMER)
                             },
                             onSettings = {
                                 isPlayerOpen = false
-                                navController.navigate(AppRoute.SETTINGS)
+                                navController.navigateSingle(AppRoute.SETTINGS)
                             },
                             onVerticalDrag = { delta ->
                                 val next = (playerOffsetY.value + delta).coerceAtLeast(0f)
@@ -386,6 +387,18 @@ fun NotaApp() {
                 }
             }
         }
+    }
+}
+
+/**
+ * Opens a screen so it exists at most once in the back stack. Settings and Sleep Timer can be
+ * opened again from the modal player while already on the stack; a plain navigate() stacked
+ * duplicates, so Back kept returning to the same screen.
+ */
+internal fun NavController.navigateSingle(route: String) {
+    navigate(route) {
+        popUpTo(route) { inclusive = true }
+        launchSingleTop = true
     }
 }
 
