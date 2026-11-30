@@ -94,7 +94,7 @@ fun HomeScreen(
             .map { it.track?.id to it.isPlaying }
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(
-        initialValue = viewModel.playbackState.value.let { it.track?.id to it.isPlaying },
+        initialValue = null to false,
     )
     val recentlyPlayed by viewModel.recentlyPlayed.collectAsStateWithLifecycle()
     val favoriteTrackIds by viewModel.favoriteTrackIds.collectAsStateWithLifecycle()
