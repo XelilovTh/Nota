@@ -44,7 +44,8 @@ com.xelilovth.nota
 - **`PlaybackPlayerHolder.kt`**:
   - Configures `DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)` (without `Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING`, which breaks Xing/VBRI VBR MP3 seeking).
   - Sets `player.setSeekParameters(SeekParameters.EXACT)` on `ExoPlayer` so seeks land on the exact requested frame instead of drifting earlier/later.
-- **`PlaybackService.kt`**: Media3 `MediaSessionService` managing background playback, notification controls, and audio focus.
+- **`PlaybackService.kt`**: Plain Android `Service` (not `MediaSessionService`) that owns a Media3 `MediaSession` and manages its own foreground notification via `MediaStyleNotificationHelper.MediaStyle` + `ServiceCompat.startForeground` (Previous / Play-Pause / Next actions). Do not migrate it to `MediaSessionService`: its internal notification manager conflicted with manual `startForeground`.
+- **`AudioEqualizerAnalyzer.kt`**: `TeeAudioProcessor.AudioBufferSink` installed in `PlaybackPlayerHolder`'s audio sink; derives 4 smoothed band levels from decoded PCM (no `RECORD_AUDIO` permission) for the home-screen widget equalizer.
 - **`StreamCacheHolder.kt` & `OnlineMusicRepositoryImpl.kt`**:
   - `StreamCacheHolder` configures `SimpleCache` (`100–2048 MB`) and wraps `DefaultDataSource` with `ResolvingDataSource.Factory` so `nota://online/<videoId>` URIs are resolved on-demand on ExoPlayer's loader thread (including queue pre-buffering) while caching by the stable `nota://` key.
   - `OnlineMusicRepositoryImpl` uses NewPipe Extractor + Piped fallbacks for search/stream resolution and supports offline downloads to `App Internal` (`filesDir/offline_tracks/<id>.m4a`) or `Music / Nota` (`MediaStore`).

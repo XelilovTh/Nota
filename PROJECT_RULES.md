@@ -1,6 +1,6 @@
 # PROJECT_RULES.md
 
-Bu fayl layihə üzərində işləyən bütün agentlər və developerlər üçün məcburidir. Həmçinin `AGENTS.md`, `docs/ARCHITECTURE.md` və `docs/DESIGN_SYSTEM.md` qeydlərinə baxın.
+Bu fayl layihə üzərində işləyən bütün agentlər və developerlər üçün məcburidir. Həmçinin `docs/ARCHITECTURE.md` və `docs/DESIGN_SYSTEM.md` qeydlərinə baxın.
 
 ## Ümumi prinsiplər
 - Yalnız tapşırığın əhatə etdiyi sahələri dəyişin; əlaqəsiz faylları və ya mövcud şərhləri səbəbsiz silməyin.
@@ -27,7 +27,7 @@ Qapı xəta verərsə:
 
 ## Git və CI qaydaları
 - Commit mesajı ingilis dilində, `type: short description` formatındadır (`feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`).
-- Push yalnız istifadəçi istədikdə və ya tapşırıq tələb etdikdə edilir (istifadəçi öz Git Bash terminalından `git push` edə bilər).
+- Agent branch, commit, push və merge əməliyyatlarını istifadəçidən təsdiq soruşmadan özü edə bilər (istifadəçi qərarı, 2026-11-30). Windows-da Credential Manager asılı qalarsa, `git push` əmri istifadəçiyə verilir və o, öz Git Bash terminalından işlədir.
 - `.github/workflows/android-build.yml` istənilən branch-a `push` və `pull_request` zamanı avtomatik işə düşür və `nota-debug-apk`, `nota-release-apk` (imzalı) və `nota-lint-test-reports` artifact-larını yaradır.
 - Repo tarixçəsi silinmir və yenidən yazılmır (`git push --force` və `rebase` ilə tarixçə dəyişdirilmir).
 - Kredensial, API açarı, keystore və ya token heç vaxt commit olunmur.
