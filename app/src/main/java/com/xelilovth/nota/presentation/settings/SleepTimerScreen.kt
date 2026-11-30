@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,6 +43,7 @@ fun SleepTimerScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val remainingSeconds by viewModel.sleepTimerRemainingSeconds.collectAsStateWithLifecycle()
+    val activeMinutes by viewModel.sleepTimerActiveMinutes.collectAsStateWithLifecycle()
     var customMinutesInput by remember { mutableStateOf("") }
     val parsedMinutes = customMinutesInput.toIntOrNull()?.takeIf { it in 1..480 }
 
@@ -90,10 +93,12 @@ fun SleepTimerScreen(
 
         Column(verticalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing)) {
             SLEEP_PRESETS_MINUTES.forEach { minutes ->
+                val isActivePreset = remainingSeconds != null && activeMinutes == minutes
                 GlassSurface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
-                    subtle = true,
+                    elevated = isActivePreset,
+                    subtle = !isActivePreset,
                     onClick = { viewModel.startSleepTimer(minutes) },
                 ) {
                     Row(
@@ -106,9 +111,17 @@ fun SleepTimerScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
                     ) {
+                        if (isActivePreset) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = "Active timer",
+                                modifier = Modifier.padding(end = AppDimens.ElementSpacing),
+                            )
+                        }
                         Text(
                             "$minutes minutes",
                             style = MaterialTheme.typography.titleMedium,
+                            fontWeight = if (isActivePreset) FontWeight.Bold else null,
                         )
                     }
                 }

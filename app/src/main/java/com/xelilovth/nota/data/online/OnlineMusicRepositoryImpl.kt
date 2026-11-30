@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import com.xelilovth.nota.data.media.StreamCacheHolder
 import com.xelilovth.nota.di.IoDispatcher
 import com.xelilovth.nota.domain.model.OfflineStorageLocation
 import com.xelilovth.nota.domain.model.Track
@@ -17,6 +18,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -24,6 +26,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -124,18 +127,22 @@ class OnlineMusicRepositoryImpl @Inject constructor(
             if (localUriExists(existing.uri)) return@withContext Result.success(existing)
         }
 
-        if (_downloadProgress.value.containsKey(track.id)) {
+        var alreadyInProgress = false
+        _downloadProgress.update { current ->
+            alreadyInProgress = current.containsKey(track.id)
+            if (alreadyInProgress) current else current + (track.id to 0)
+        }
+        if (alreadyInProgress) {
             return@withContext Result.failure(IllegalStateException("Download already in progress"))
         }
 
-        _downloadProgress.value = _downloadProgress.value + (track.id to 0)
+        val tempFile = File(offlineDir, "$onlineId.m4a.part")
         try {
-            val streamUrl = resolveStreamUrl(onlineId)
-                ?: throw IOException("Could not resolve audio stream")
+            fetchAudioToFile(track.id, onlineId, tempFile)
 
             val savedUri = when (location) {
-                OfflineStorageLocation.APP_INTERNAL -> downloadToInternal(track, onlineId, streamUrl)
-                OfflineStorageLocation.PUBLIC_MUSIC -> downloadToPublicMusic(track, onlineId, streamUrl)
+                OfflineStorageLocation.APP_INTERNAL -> moveToInternal(tempFile, onlineId)
+                OfflineStorageLocation.PUBLIC_MUSIC -> publishToPublicMusic(track, onlineId, tempFile)
             }
 
             val savedTrack = track.copy(
@@ -154,7 +161,8 @@ class OnlineMusicRepositoryImpl @Inject constructor(
         } catch (error: Exception) {
             Result.failure(error)
         } finally {
-            _downloadProgress.value = _downloadProgress.value - track.id
+            if (tempFile.exists()) tempFile.delete()
+            _downloadProgress.update { it - track.id }
         }
     }
 
@@ -303,29 +311,62 @@ class OnlineMusicRepositoryImpl @Inject constructor(
         return null
     }
 
-    private fun downloadToInternal(track: Track, onlineId: String, streamUrl: String): String {
-        if (!offlineDir.exists()) offlineDir.mkdirs()
-        val targetFile = File(offlineDir, "$onlineId.m4a")
-        val tempFile = File(offlineDir, "$onlineId.m4a.part")
-        try {
-            downloadStreamTo(track.id, streamUrl) { input, contentLength ->
-                tempFile.outputStream().use { output ->
-                    copyWithProgress(input, output, contentLength, track.id)
+    /**
+     * Fills [target] with the track's audio. A track the player already streamed completely is
+     * copied from the stream cache without touching the network; otherwise it is fetched with
+     * parallel range requests (see [ChunkedHttpDownloader]), retrying once with a freshly
+     * resolved URL if the cached stream URL has expired.
+     */
+    private suspend fun fetchAudioToFile(trackId: Long, onlineId: String, target: File) {
+        val copiedFromCache = try {
+            StreamCacheHolder.copyFullyCachedOnlineTrack(context, onlineId, target)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+        if (copiedFromCache) {
+            _downloadProgress.update { it + (trackId to 100) }
+            return
+        }
+
+        val lastPercent = AtomicInteger(0)
+        val onProgress: (Long, Long) -> Unit = { downloaded, total ->
+            if (total > 0L) {
+                val percent = ((downloaded * 100L) / total).toInt().coerceIn(0, 99)
+                val previous = lastPercent.get()
+                if (percent > previous && lastPercent.compareAndSet(previous, percent)) {
+                    _downloadProgress.update { it + (trackId to percent) }
                 }
             }
-            if (targetFile.exists()) targetFile.delete()
-            if (!tempFile.renameTo(targetFile)) {
-                tempFile.copyTo(targetFile, overwrite = true)
-                tempFile.delete()
-            }
-            return Uri.fromFile(targetFile).toString()
-        } catch (t: Throwable) {
-            tempFile.delete()
-            throw t
         }
+
+        val streamUrl = resolveStreamUrl(onlineId) ?: throw IOException("Could not resolve audio stream")
+        try {
+            ChunkedHttpDownloader.download(streamUrl, target, DOWNLOAD_USER_AGENT, onProgress)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (firstError: IOException) {
+            streamUrlCache.remove(onlineId)
+            val freshUrl = resolveStreamUrl(onlineId) ?: throw firstError
+            lastPercent.set(0)
+            ChunkedHttpDownloader.download(freshUrl, target, DOWNLOAD_USER_AGENT, onProgress)
+        }
+        _downloadProgress.update { it + (trackId to 100) }
     }
 
-    private fun downloadToPublicMusic(track: Track, onlineId: String, streamUrl: String): String {
+    private fun moveToInternal(source: File, onlineId: String): String {
+        if (!offlineDir.exists()) offlineDir.mkdirs()
+        val targetFile = File(offlineDir, "$onlineId.m4a")
+        if (targetFile.exists()) targetFile.delete()
+        if (!source.renameTo(targetFile)) {
+            source.copyTo(targetFile, overwrite = true)
+            source.delete()
+        }
+        return Uri.fromFile(targetFile).toString()
+    }
+
+    private fun publishToPublicMusic(track: Track, onlineId: String, source: File): String {
         val safeTitle = track.title.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(50).trim().ifBlank { onlineId }
         val fileName = "${safeTitle}_$onlineId.m4a"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -341,11 +382,9 @@ class OnlineMusicRepositoryImpl @Inject constructor(
             val insertedUri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
                 ?: throw IOException("Failed to create MediaStore entry")
             try {
-                downloadStreamTo(track.id, streamUrl) { input, contentLength ->
-                    resolver.openOutputStream(insertedUri)?.use { output ->
-                        copyWithProgress(input, output, contentLength, track.id)
-                    } ?: throw IOException("Failed to open MediaStore output stream")
-                }
+                resolver.openOutputStream(insertedUri)?.use { output ->
+                    source.inputStream().use { input -> input.copyTo(output, COPY_BUFFER_SIZE) }
+                } ?: throw IOException("Failed to open MediaStore output stream")
                 val doneValues = ContentValues().apply {
                     put(MediaStore.Audio.Media.IS_PENDING, 0)
                 }
@@ -362,64 +401,9 @@ class OnlineMusicRepositoryImpl @Inject constructor(
                 PUBLIC_FOLDER_NAME,
             ).apply { mkdirs() }
             val targetFile = File(musicDir, fileName)
-            downloadStreamTo(track.id, streamUrl) { input, contentLength ->
-                targetFile.outputStream().use { output ->
-                    copyWithProgress(input, output, contentLength, track.id)
-                }
-            }
+            source.copyTo(targetFile, overwrite = true)
             MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), arrayOf("audio/mp4"), null)
             return Uri.fromFile(targetFile).toString()
-        }
-    }
-
-    private inline fun downloadStreamTo(
-        trackId: Long,
-        streamUrl: String,
-        writer: (java.io.InputStream, Long) -> Unit,
-    ) {
-        val connection = (URL(streamUrl).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", DOWNLOAD_USER_AGENT)
-        }
-        try {
-            val status = connection.responseCode
-            if (status !in 200..299) {
-                throw IOException("Audio download failed with HTTP $status")
-            }
-            val contentLength = connection.contentLengthLong
-            connection.inputStream.use { input ->
-                writer(input, contentLength)
-            }
-            _downloadProgress.value = _downloadProgress.value + (trackId to 100)
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private fun copyWithProgress(
-        input: java.io.InputStream,
-        output: java.io.OutputStream,
-        contentLength: Long,
-        trackId: Long,
-    ) {
-        val buffer = ByteArray(16 * 1024)
-        var downloaded = 0L
-        var lastPercent = 0
-        while (true) {
-            val read = input.read(buffer)
-            if (read <= 0) break
-            output.write(buffer, 0, read)
-            downloaded += read
-            if (contentLength > 0L) {
-                val percent = ((downloaded * 100L) / contentLength).toInt().coerceIn(0, 99)
-                if (percent != lastPercent) {
-                    lastPercent = percent
-                    _downloadProgress.value = _downloadProgress.value + (trackId to percent)
-                }
-            }
         }
     }
 
@@ -548,6 +532,7 @@ class OnlineMusicRepositoryImpl @Inject constructor(
         private const val STREAM_URL_TTL_MS = 2 * 60 * 60 * 1_000L
         private const val MAX_SEARCH_RESULTS = 25
         private const val MAX_ONLINE_META_ENTRIES = 100
+        private const val COPY_BUFFER_SIZE = 64 * 1024
         private const val DOWNLOAD_USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
         private val PIPED_INSTANCES = listOf(

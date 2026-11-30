@@ -61,12 +61,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xelilovth.nota.domain.model.DeleteTrackResult
 import com.xelilovth.nota.domain.model.Track
+import com.xelilovth.nota.domain.model.localeCollator
 import com.xelilovth.nota.presentation.playlists.AddToPlaylistSheet
 import com.xelilovth.nota.ui.components.GlassDropdownMenu
 import com.xelilovth.nota.ui.components.GlassSurface
 import com.xelilovth.nota.ui.components.TrackArtwork
 import com.xelilovth.nota.ui.components.formatDuration
 import com.xelilovth.nota.ui.theme.AppDimens
+import androidx.compose.ui.unit.DpOffset
 import com.xelilovth.nota.ui.theme.LocalBottomContentPadding
 
 @Composable
@@ -106,8 +108,8 @@ fun LibraryScreen(
 
     val sortedTracks = remember(tracks, sortOrder) {
         when (sortOrder) {
-            LibrarySort.TITLE -> tracks.sortedBy { it.title.lowercase() }
-            LibrarySort.ARTIST -> tracks.sortedBy { it.artist.lowercase() }
+            LibrarySort.TITLE -> tracks.sortedWith(compareBy(localeCollator) { it.title })
+            LibrarySort.ARTIST -> tracks.sortedWith(compareBy(localeCollator) { it.artist })
             LibrarySort.DURATION -> tracks.sortedByDescending { it.durationMs }
         }
     }
@@ -189,6 +191,8 @@ fun LibraryScreen(
                                     GlassDropdownMenu(
                                         expanded = sortMenuExpanded,
                                         onDismissRequest = { sortMenuExpanded = false },
+                                        // Keep the menu on the page gutter instead of the screen edge.
+                                        offset = DpOffset(-AppDimens.ScreenPadding, AppDimens.Zero),
                                     ) {
                                         DropdownMenuItem(
                                             text = { Text("Title") },

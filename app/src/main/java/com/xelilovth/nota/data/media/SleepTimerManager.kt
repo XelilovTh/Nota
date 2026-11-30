@@ -24,10 +24,15 @@ class SleepTimerManager @Inject constructor(
     private val _remainingSeconds = MutableStateFlow<Long?>(null)
     val remainingSeconds: StateFlow<Long?> = _remainingSeconds.asStateFlow()
 
+    private val _activeMinutes = MutableStateFlow<Int?>(null)
+    /** Duration the running timer was started with, so the UI can highlight the chosen preset. */
+    val activeMinutes: StateFlow<Int?> = _activeMinutes.asStateFlow()
+
     fun start(minutes: Int) {
         cancel()
         if (minutes <= 0) return
         var secondsLeft = minutes * 60L
+        _activeMinutes.value = minutes
         _remainingSeconds.value = secondsLeft
         timerJob = scope.launch {
             while (isActive && secondsLeft > 0L) {
@@ -37,6 +42,7 @@ class SleepTimerManager @Inject constructor(
             }
             if (isActive) {
                 _remainingSeconds.value = null
+                _activeMinutes.value = null
                 if (playbackRepository.playbackState.value.isPlaying) {
                     playbackRepository.togglePlayPause()
                 }
@@ -48,5 +54,6 @@ class SleepTimerManager @Inject constructor(
         timerJob?.cancel()
         timerJob = null
         _remainingSeconds.value = null
+        _activeMinutes.value = null
     }
 }

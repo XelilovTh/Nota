@@ -49,9 +49,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -74,6 +78,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import com.xelilovth.nota.ui.theme.AppDimens
 import com.xelilovth.nota.ui.theme.LocalGlassColors
 import com.xelilovth.nota.ui.theme.LocalHazeState
@@ -480,11 +485,27 @@ fun GlassSurface(
     }
 }
 
+/**
+ * Counts open in-screen modal surfaces (e.g. [GlassBottomSheet]). Screens draw their sheets
+ * inside the NavHost, below the app's floating MiniPlayer and bottom bar, so the app shell hides
+ * that chrome while any sheet is open instead of letting it cover the sheet's content.
+ */
+@Stable
+class ModalOverlayTracker {
+    private var openCount by mutableIntStateOf(0)
+    val isAnyOpen: Boolean get() = openCount > 0
+    fun onOpened() { openCount++ }
+    fun onClosed() { openCount = (openCount - 1).coerceAtLeast(0) }
+}
+
+val LocalModalOverlayTracker = compositionLocalOf<ModalOverlayTracker?> { null }
+
 @Composable
 fun GlassDropdownMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    offset: DpOffset = DpOffset(AppDimens.Zero, AppDimens.Zero),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val glass = LocalGlassColors.current
@@ -496,6 +517,7 @@ fun GlassDropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
         modifier = modifier,
+        offset = offset,
         shape = shape,
         containerColor = glass.sheetBackground,
         tonalElevation = AppDimens.Zero,
@@ -515,6 +537,13 @@ fun GlassBottomSheet(
 ) {
     val glass = LocalGlassColors.current
     BackHandler(enabled = visible) { onDismissRequest() }
+    if (visible) {
+        val overlayTracker = LocalModalOverlayTracker.current
+        DisposableEffect(overlayTracker) {
+            overlayTracker?.onOpened()
+            onDispose { overlayTracker?.onClosed() }
+        }
+    }
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(durationMillis = 200)),

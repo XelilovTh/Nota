@@ -21,6 +21,7 @@ import com.xelilovth.nota.domain.usecase.ToggleShuffleUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -128,8 +129,8 @@ class PlayerViewModel @Inject constructor(
         lyricsJob?.cancel()
         _lyricsState.value = LyricsUiState(trackId = track.id, isLoading = true)
         lyricsJob = viewModelScope.launch {
-            val lyrics = runCatching { lyricsRepository.getLyrics(track) }.getOrNull()
-            val offsetMs = runCatching { lyricsRepository.getSyncOffsetMs(track.id) }.getOrDefault(0L)
+            val lyrics = runCatchingCancellable { lyricsRepository.getLyrics(track) }.getOrNull()
+            val offsetMs = runCatchingCancellable { lyricsRepository.getSyncOffsetMs(track.id) }.getOrDefault(0L)
             if (_lyricsState.value.trackId == track.id) {
                 _lyricsState.value = LyricsUiState(
                     trackId = track.id,
@@ -147,8 +148,8 @@ class PlayerViewModel @Inject constructor(
         lyricsJob?.cancel()
         _lyricsState.value = _lyricsState.value.copy(trackId = track.id, isLoading = true, notFound = false)
         lyricsJob = viewModelScope.launch {
-            val lyrics = runCatching { lyricsRepository.importLocalLyrics(track, uriString) }.getOrNull()
-            val offsetMs = runCatching { lyricsRepository.getSyncOffsetMs(track.id) }.getOrDefault(0L)
+            val lyrics = runCatchingCancellable { lyricsRepository.importLocalLyrics(track, uriString) }.getOrNull()
+            val offsetMs = runCatchingCancellable { lyricsRepository.getSyncOffsetMs(track.id) }.getOrDefault(0L)
             if (_lyricsState.value.trackId == track.id) {
                 _lyricsState.value = LyricsUiState(
                     trackId = track.id,
@@ -214,7 +215,7 @@ class PlayerViewModel @Inject constructor(
             errorMessage = null,
         )
         lyricsJob = viewModelScope.launch {
-            val primaryResult = runCatching {
+            val primaryResult = runCatchingCancellable {
                 when (preferredProvider) {
                     AiLyricsProvider.GEMINI -> lyricsRepository.generateLyricsWithGemini(targetTrack, geminiKey)
                     AiLyricsProvider.GROQ -> lyricsRepository.generateLyricsWithGroq(targetTrack, groqKey)
@@ -224,12 +225,12 @@ class PlayerViewModel @Inject constructor(
             val fallbackResult = if (primaryResult == null) {
                 when (preferredProvider) {
                     AiLyricsProvider.GEMINI -> if (groqKey.isNotBlank()) {
-                        runCatching { lyricsRepository.generateLyricsWithGroq(targetTrack, groqKey) }.getOrNull()
+                        runCatchingCancellable { lyricsRepository.generateLyricsWithGroq(targetTrack, groqKey) }.getOrNull()
                     } else {
                         null
                     }
                     AiLyricsProvider.GROQ -> if (geminiKey.isNotBlank()) {
-                        runCatching { lyricsRepository.generateLyricsWithGemini(targetTrack, geminiKey) }.getOrNull()
+                        runCatchingCancellable { lyricsRepository.generateLyricsWithGemini(targetTrack, geminiKey) }.getOrNull()
                     } else {
                         null
                     }
@@ -239,7 +240,7 @@ class PlayerViewModel @Inject constructor(
             }
 
             val lyrics = primaryResult ?: fallbackResult
-            val offsetMs = runCatching { lyricsRepository.getSyncOffsetMs(track.id) }.getOrDefault(0L)
+            val offsetMs = runCatchingCancellable { lyricsRepository.getSyncOffsetMs(track.id) }.getOrDefault(0L)
             if (_lyricsState.value.trackId == track.id) {
                 _lyricsState.value = if (lyrics != null) {
                     LyricsUiState(
@@ -290,15 +291,15 @@ class PlayerViewModel @Inject constructor(
         )
         lyricsJob = viewModelScope.launch {
             val lyrics = (if (geminiKey.isNotBlank()) {
-                runCatching { lyricsRepository.generateLyricsWithGemini(targetTrack, geminiKey) }.getOrNull()
+                runCatchingCancellable { lyricsRepository.generateLyricsWithGemini(targetTrack, geminiKey) }.getOrNull()
             } else {
                 null
             }) ?: if (groqKey.isNotBlank()) {
-                runCatching { lyricsRepository.generateLyricsWithGroq(targetTrack, groqKey) }.getOrNull()
+                runCatchingCancellable { lyricsRepository.generateLyricsWithGroq(targetTrack, groqKey) }.getOrNull()
             } else {
                 null
             }
-            val offsetMs = runCatching { lyricsRepository.getSyncOffsetMs(track.id) }.getOrDefault(0L)
+            val offsetMs = runCatchingCancellable { lyricsRepository.getSyncOffsetMs(track.id) }.getOrDefault(0L)
             if (_lyricsState.value.trackId == track.id) {
                 _lyricsState.value = if (lyrics != null) {
                     LyricsUiState(
@@ -347,8 +348,8 @@ class PlayerViewModel @Inject constructor(
             errorMessage = null,
         )
         lyricsJob = viewModelScope.launch {
-            val lyrics = runCatching { lyricsRepository.generateLyricsWithGroq(targetTrack, apiKey) }.getOrNull()
-            val offsetMs = runCatching { lyricsRepository.getSyncOffsetMs(track.id) }.getOrDefault(0L)
+            val lyrics = runCatchingCancellable { lyricsRepository.generateLyricsWithGroq(targetTrack, apiKey) }.getOrNull()
+            val offsetMs = runCatchingCancellable { lyricsRepository.getSyncOffsetMs(track.id) }.getOrDefault(0L)
             if (_lyricsState.value.trackId == track.id) {
                 _lyricsState.value = if (lyrics != null) {
                     LyricsUiState(
@@ -397,8 +398,8 @@ class PlayerViewModel @Inject constructor(
             errorMessage = null,
         )
         lyricsJob = viewModelScope.launch {
-            val lyrics = runCatching { lyricsRepository.generateLyricsWithGemini(targetTrack, apiKey) }.getOrNull()
-            val offsetMs = runCatching { lyricsRepository.getSyncOffsetMs(track.id) }.getOrDefault(0L)
+            val lyrics = runCatchingCancellable { lyricsRepository.generateLyricsWithGemini(targetTrack, apiKey) }.getOrNull()
+            val offsetMs = runCatchingCancellable { lyricsRepository.getSyncOffsetMs(track.id) }.getOrDefault(0L)
             if (_lyricsState.value.trackId == track.id) {
                 _lyricsState.value = if (lyrics != null) {
                     LyricsUiState(
@@ -494,7 +495,7 @@ class PlayerViewModel @Inject constructor(
     ) {
         _lyricsState.value = _lyricsState.value.copy(isTranslating = true, errorMessage = null)
         viewModelScope.launch {
-            val translated = runCatching {
+            val translated = runCatchingCancellable {
                 lyricsRepository.translateLyrics(
                     track = track,
                     lyrics = currentLyrics,
@@ -528,7 +529,7 @@ class PlayerViewModel @Inject constructor(
         lyricsJob?.cancel()
         _lyricsState.value = LyricsUiState(trackId = track.id, isLoading = true)
         lyricsJob = viewModelScope.launch {
-            val lyrics = runCatching { lyricsRepository.fetchOnlineLyrics(track) }.getOrNull()
+            val lyrics = runCatchingCancellable { lyricsRepository.fetchOnlineLyrics(track) }.getOrNull()
             val offsetMs = lyricsRepository.getSyncOffsetMs(track.id)
             if (_lyricsState.value.trackId == track.id) {
                 _lyricsState.value = LyricsUiState(
@@ -572,3 +573,16 @@ class PlayerViewModel @Inject constructor(
         const val DOWNLOAD_REQUIRED_FOR_AI_MESSAGE = "Download track offline first to transcribe with AI"
     }
 }
+
+/**
+ * Like [runCatching], but rethrows [CancellationException] so a cancelled lyrics job stops
+ * instead of carrying on and overwriting the state published by the job that replaced it.
+ */
+private inline fun <T> runCatchingCancellable(block: () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(error)
+    }

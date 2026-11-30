@@ -34,6 +34,7 @@ class SettingsViewModel @Inject constructor(
     val excludedFolders: StateFlow<Set<String>> = settingsRepository.excludedFolders
     val tracks = observeTracks()
     val sleepTimerRemainingSeconds: StateFlow<Long?> = sleepTimerManager.remainingSeconds
+    val sleepTimerActiveMinutes: StateFlow<Int?> = sleepTimerManager.activeMinutes
 
     private val _isScanning = MutableStateFlow(false)
     val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()

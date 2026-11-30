@@ -25,5 +25,7 @@ fun groupTracksIntoPlaylists(tracks: List<Track>): List<AutoPlaylist> {
             type = key.first,
             tracks = groupedTracks,
         )
-    }.sortedWith(compareBy({ it.title.lowercase() }, { it.type.name }))
+    }.sortedWith(
+        compareBy<AutoPlaylist, String>(localeCollator) { it.title }.thenBy { it.type.name },
+    )
 }

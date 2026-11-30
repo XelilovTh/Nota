@@ -14,6 +14,7 @@ import androidx.annotation.OptIn
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -21,7 +22,12 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaStyleNotificationHelper
 import com.xelilovth.nota.MainActivity
 import com.xelilovth.nota.R
+import com.xelilovth.nota.domain.repository.PlaybackRepository
 import com.xelilovth.nota.widget.NotaWidgetProvider
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
 
 @OptIn(UnstableApi::class)
 class PlaybackService : Service() {
@@ -36,6 +42,12 @@ class PlaybackService : Service() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            updateNotification()
+        }
+
+        // Metadata can arrive after the transition callback (e.g. auto-advance); without this
+        // the notification kept showing the previous title.
+        override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
             updateNotification()
         }
 
@@ -66,7 +78,12 @@ class PlaybackService : Service() {
         val player = PlaybackPlayerHolder.get(applicationContext)
         when (intent?.action) {
             ACTION_PLAY_PAUSE -> {
-                if (player.isPlaying) {
+                val repository = playbackRepositoryOrNull()
+                if (repository != null) {
+                    // Routes through the repository so a cold start (e.g. widget tap after the
+                    // process died) restores the saved queue and re-resolves online streams.
+                    repository.togglePlayPause()
+                } else if (player.isPlaying) {
                     player.pause()
                 } else if (player.mediaItemCount > 0) {
                     if (player.playbackState == Player.STATE_ENDED) {
@@ -80,13 +97,21 @@ class PlaybackService : Service() {
                 updateNotification()
             }
             ACTION_NEXT -> {
-                if (player.hasNextMediaItem()) {
+                val repository = playbackRepositoryOrNull()
+                if (repository != null) {
+                    repository.skipNext()
+                } else if (player.hasNextMediaItem()) {
                     player.seekToNextMediaItem()
                 }
                 updateNotification()
             }
             ACTION_PREVIOUS -> {
-                PlaybackNavigation.skipPrevious(player)
+                val repository = playbackRepositoryOrNull()
+                if (repository != null) {
+                    repository.skipPrevious()
+                } else {
+                    PlaybackNavigation.skipPrevious(player)
+                }
                 updateNotification()
             }
             ACTION_STOP -> {
@@ -108,6 +133,15 @@ class PlaybackService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun playbackRepositoryOrNull(): PlaybackRepository? = try {
+        EntryPointAccessors
+            .fromApplication(applicationContext, PlaybackServiceEntryPoint::class.java)
+            .playbackRepository()
+    } catch (_: IllegalStateException) {
+        // Application is not a Hilt component (e.g. plain Robolectric tests).
+        null
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = mediaSession?.player
@@ -264,4 +298,10 @@ class PlaybackService : Service() {
         const val ACTION_STOP = "com.xelilovth.nota.ACTION_STOP"
         const val ACTION_UPDATE = "com.xelilovth.nota.ACTION_UPDATE"
     }
+}
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface PlaybackServiceEntryPoint {
+    fun playbackRepository(): PlaybackRepository
 }

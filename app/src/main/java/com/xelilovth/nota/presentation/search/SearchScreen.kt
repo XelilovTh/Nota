@@ -384,10 +384,18 @@ private fun OnlineTrackRow(
                 onClick = onDownload,
             ) {
                 if (downloadProgress != null) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(AppDimens.IconSizeSmall),
-                        strokeWidth = AppDimens.BorderWidth,
-                    )
+                    if (downloadProgress > 0) {
+                        CircularProgressIndicator(
+                            progress = { downloadProgress / 100f },
+                            modifier = Modifier.size(AppDimens.IconSizeSmall),
+                            strokeWidth = AppDimens.BorderWidth,
+                        )
+                    } else {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(AppDimens.IconSizeSmall),
+                            strokeWidth = AppDimens.BorderWidth,
+                        )
+                    }
                 } else {
                     Icon(
                         imageVector = if (isDownloaded) Icons.Filled.DownloadDone else Icons.Outlined.DownloadForOffline,

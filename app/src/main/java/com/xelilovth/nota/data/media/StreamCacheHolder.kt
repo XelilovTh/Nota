@@ -3,13 +3,16 @@ package com.xelilovth.nota.data.media
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import java.io.File
@@ -63,6 +66,40 @@ object StreamCacheHolder {
             .setCache(getCache(appContext))
             .setUpstreamDataSourceFactory(resolvingFactory)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+    }
+
+    /**
+     * Copies an online track that the player has already fully streamed into [target]
+     * straight from [SimpleCache], so saving it for offline needs no network at all.
+     * Returns false when the track is not completely cached.
+     */
+    fun copyFullyCachedOnlineTrack(context: Context, onlineId: String, target: File): Boolean {
+        val cache = getCache(context)
+        val key = ONLINE_URI_PREFIX + onlineId
+        val length = ContentMetadata.getContentLength(cache.getContentMetadata(key))
+        if (length <= 0L || !cache.isCached(key, 0L, length)) return false
+
+        val cacheOnlySource = CacheDataSource(cache, null)
+        val spec = DataSpec.Builder()
+            .setUri(Uri.parse(key))
+            .setKey(key)
+            .build()
+        var copied = 0L
+        try {
+            cacheOnlySource.open(spec)
+            target.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = cacheOnlySource.read(buffer, 0, buffer.size)
+                    if (read == C.RESULT_END_OF_INPUT) break
+                    output.write(buffer, 0, read)
+                    copied += read
+                }
+            }
+        } finally {
+            cacheOnlySource.close()
+        }
+        return copied == length
     }
 
     fun getCacheSizeBytes(context: Context): Long =

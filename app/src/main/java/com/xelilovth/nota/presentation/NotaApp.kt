@@ -75,6 +75,8 @@ import com.xelilovth.nota.presentation.settings.SleepTimerScreen
 import com.xelilovth.nota.ui.components.BreathingAmbientBackground
 import com.xelilovth.nota.ui.components.LiquidGlassBottomBar
 import com.xelilovth.nota.ui.components.LiquidNavTab
+import com.xelilovth.nota.ui.components.LocalModalOverlayTracker
+import com.xelilovth.nota.ui.components.ModalOverlayTracker
 import com.xelilovth.nota.ui.theme.AppDimens
 import com.xelilovth.nota.ui.theme.LocalBottomContentPadding
 import com.xelilovth.nota.ui.theme.LocalHazeState
@@ -139,6 +141,8 @@ fun NotaApp() {
     val settingsViewModel: SettingsViewModel = hiltViewModel()
     val showTabs = currentRoute in AppRoute.bottomTabs
     val hazeState = remember { HazeState() }
+    val modalOverlayTracker = remember { ModalOverlayTracker() }
+    val modalOverlayOpen = modalOverlayTracker.isAnyOpen
     var isPlayerOpen by rememberSaveable { mutableStateOf(false) }
     val hasMiniPlayer = remember(playerViewModel) {
         playerViewModel.playbackState
@@ -164,6 +168,7 @@ fun NotaApp() {
         LocalContentColor provides MaterialTheme.colorScheme.onBackground,
         LocalHazeState provides hazeState,
         LocalBottomContentPadding provides bottomClearance,
+        LocalModalOverlayTracker provides modalOverlayTracker,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
@@ -279,13 +284,13 @@ fun NotaApp() {
             ) {
                 MiniPlayerHost(
                     playerViewModel = playerViewModel,
-                    visible = !isPlayerOpen,
+                    visible = !isPlayerOpen && !modalOverlayOpen,
                     onOpen = { isPlayerOpen = true },
                     modifier = Modifier.padding(
                         bottom = if (showTabs) AppDimens.FloatingMiniPlayerGap else AppDimens.ElementSpacing,
                     ),
                 )
-                if (showTabs) {
+                if (showTabs && !modalOverlayOpen) {
                     LiquidGlassBottomBar(
                         tabs = tabItems,
                         selectedIndex = selectedIndex,

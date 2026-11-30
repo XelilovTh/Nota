@@ -292,10 +292,18 @@ fun NowPlayingScreen(
                         },
                     ) {
                         if (progress != null) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(AppDimens.IconSizeSmall),
-                                strokeWidth = AppDimens.BorderWidth,
-                            )
+                            if (progress > 0) {
+                                CircularProgressIndicator(
+                                    progress = { progress / 100f },
+                                    modifier = Modifier.size(AppDimens.IconSizeSmall),
+                                    strokeWidth = AppDimens.BorderWidth,
+                                )
+                            } else {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(AppDimens.IconSizeSmall),
+                                    strokeWidth = AppDimens.BorderWidth,
+                                )
+                            }
                         } else {
                             Icon(
                                 imageVector = if (isDownloaded) Icons.Filled.DownloadDone else Icons.Outlined.DownloadForOffline,
