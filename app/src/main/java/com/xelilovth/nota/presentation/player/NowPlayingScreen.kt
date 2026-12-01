@@ -485,6 +485,7 @@ fun NowPlayingScreen(
                             viewModel.seek((finalProgress * duration).toLong())
                         }
                     },
+                    onSeekCancel = { isDragging = false },
                     modifier = Modifier.fillMaxWidth(AppDimens.PlayerArtworkFraction).aspectRatio(1f),
                 )
             }
@@ -1153,6 +1154,7 @@ private fun CircularArcPlayerArt(
     enabled: Boolean,
     onProgressChange: (Float) -> Unit,
     onSeekFinish: (Float) -> Unit,
+    onSeekCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val activeColor = MaterialTheme.colorScheme.primary
@@ -1168,6 +1170,7 @@ private fun CircularArcPlayerArt(
     // rememberUpdatedState keeps a seek from being scaled by a previous track's duration.
     val currentOnProgressChange by rememberUpdatedState(onProgressChange)
     val currentOnSeekFinish by rememberUpdatedState(onSeekFinish)
+    val currentOnSeekCancel by rememberUpdatedState(onSeekCancel)
 
     Box(
         modifier = modifier
@@ -1190,20 +1193,29 @@ private fun CircularArcPlayerArt(
                     var currentFraction = touchOffsetToArcProgress(down.position, w, h)
                     latestProgress = currentFraction
                     currentOnProgressChange(currentFraction)
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) {
-                            change.consume()
-                            currentOnSeekFinish(latestProgress)
-                            break
+                    // If the gesture ends without a release (pointer cancelled, or this coroutine
+                    // restarted because `enabled` changed), clear the drag state so the ring does
+                    // not stay frozen at the last drag position.
+                    var finished = false
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                change.consume()
+                                finished = true
+                                currentOnSeekFinish(latestProgress)
+                                break
+                            }
+                            if (change.positionChange() != Offset.Zero) {
+                                change.consume()
+                                currentFraction = touchOffsetToArcProgress(change.position, w, h)
+                                latestProgress = currentFraction
+                                currentOnProgressChange(currentFraction)
+                            }
                         }
-                        if (change.positionChange() != Offset.Zero) {
-                            change.consume()
-                            currentFraction = touchOffsetToArcProgress(change.position, w, h)
-                            latestProgress = currentFraction
-                            currentOnProgressChange(currentFraction)
-                        }
+                    } finally {
+                        if (!finished) currentOnSeekCancel()
                     }
                 }
             },
