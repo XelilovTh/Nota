@@ -61,17 +61,7 @@ class PlaybackService : Service() {
         createNotificationChannel()
         val player = PlaybackPlayerHolder.get(applicationContext)
         player.addListener(playerListener)
-        val sessionActivityIntent = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        mediaSession = MediaSession.Builder(this, player)
-            .setSessionActivity(sessionActivityIntent)
-            .build()
+        mediaSession = PlaybackPlayerHolder.session(applicationContext)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -317,10 +307,9 @@ class PlaybackService : Service() {
 
     override fun onDestroy() {
         PlaybackPlayerHolder.get(applicationContext).removeListener(playerListener)
-        mediaSession?.release()
         mediaSession = null
-        // The application-scoped player is shared with PlaybackRepositoryImpl.
-        // A service restart must not release the instance used by the repository.
+        // The application-scoped player and media session are shared with
+        // PlaybackRepositoryImpl and outlive the service, so media buttons keep reaching Nota.
         super.onDestroy()
     }
 

@@ -200,13 +200,16 @@ class NotaWidgetProvider : AppWidgetProvider() {
             action: String,
             requestCode: Int,
         ): PendingIntent {
-            val intent = Intent(context, PlaybackService::class.java).apply {
+            // The launcher on the test device (LineageOS) does not grant the widget-tap exemption
+            // for starting a foreground service from the background: getForegroundService() was
+            // rejected ("Background start not allowed ... startFg?=true") whenever the app was not
+            // in the foreground. Activity starts from widget taps are allowed, so the buttons go
+            // through an invisible trampoline activity that starts the service and finishes.
+            val intent = Intent(context, WidgetActionActivity::class.java).apply {
                 this.action = action
-                putExtra(PlaybackService.EXTRA_STARTED_AS_FOREGROUND, true)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION
             }
-            // A foreground-service start from a widget tap is allowed even when the app process is
-            // not running; a plain getService() start was rejected ("Background start not allowed").
-            return PendingIntent.getForegroundService(
+            return PendingIntent.getActivity(
                 context,
                 requestCode,
                 intent,

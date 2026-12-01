@@ -31,6 +31,14 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/nota_widget_info" />
         </receiver>
+        <!-- Invisible trampoline for widget buttons; see NotaWidgetProvider.serviceActionPendingIntent. -->
+        <activity
+            android:name=".widget.WidgetActionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- Portrait only: in landscape the floating MiniPlayer + bottom bar covered about half
              the screen and the player layout is designed for a tall viewport. -->
         <activity
