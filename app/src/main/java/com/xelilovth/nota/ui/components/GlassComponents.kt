@@ -82,6 +82,8 @@ import androidx.compose.ui.unit.DpOffset
 import com.xelilovth.nota.ui.theme.AppDimens
 import com.xelilovth.nota.ui.theme.LocalGlassColors
 import com.xelilovth.nota.ui.theme.LocalHazeState
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
@@ -203,6 +205,10 @@ fun BreathingAmbientBackground(
     Box(
         modifier = modifier
             .fillMaxSize()
+            // Render the full-screen artwork + gradient + orb stack into one cached offscreen
+            // layer. Measured on a Redmi 12 (Home scroll): janky frames 15-17% -> 9-11%, with no
+            // visible change since the background is opaque.
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
             .background(backgroundColor),
     ) {
         val bitmap = artworkBitmap
@@ -415,6 +421,8 @@ private fun calculateThumbnailSampleSize(
     return inSampleSize
 }
 
+private const val GLASS_BLUR_INPUT_SCALE = 0.5f
+
 @Composable
 fun GlassSurface(
     modifier: Modifier = Modifier,
@@ -435,6 +443,7 @@ fun GlassSurface(
     }
 
     val backdropModifier = if (blurBackdrop && hazeState != null) {
+        @OptIn(ExperimentalHazeApi::class)
         Modifier.hazeEffect(
             state = hazeState,
             style = HazeStyle(
@@ -442,7 +451,11 @@ fun GlassSurface(
                 tint = HazeTint(color = tint),
                 blurRadius = AppDimens.GlassBlurRadius,
             ),
-        )
+        ) {
+            // Blur a half-resolution copy of the backdrop. The 26dp blur hides the lower
+            // resolution; 1/3 (HazeInputScale.Auto) made the noise grain visibly coarse.
+            inputScale = HazeInputScale.Fixed(GLASS_BLUR_INPUT_SCALE)
+        }
     } else {
         Modifier.background(tint)
     }
