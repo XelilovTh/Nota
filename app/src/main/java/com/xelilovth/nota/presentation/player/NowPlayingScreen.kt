@@ -82,6 +82,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1162,6 +1163,11 @@ private fun CircularArcPlayerArt(
     )
     var latestProgress by remember { mutableFloatStateOf(progress) }
     latestProgress = progress
+    // The gesture coroutine below is keyed only on `enabled`, so it outlives track changes. The
+    // callers' lambdas capture the current track's duration; reading them through
+    // rememberUpdatedState keeps a seek from being scaled by a previous track's duration.
+    val currentOnProgressChange by rememberUpdatedState(onProgressChange)
+    val currentOnSeekFinish by rememberUpdatedState(onSeekFinish)
 
     Box(
         modifier = modifier
@@ -1183,20 +1189,20 @@ private fun CircularArcPlayerArt(
                     down.consume()
                     var currentFraction = touchOffsetToArcProgress(down.position, w, h)
                     latestProgress = currentFraction
-                    onProgressChange(currentFraction)
+                    currentOnProgressChange(currentFraction)
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) {
                             change.consume()
-                            onSeekFinish(latestProgress)
+                            currentOnSeekFinish(latestProgress)
                             break
                         }
                         if (change.positionChange() != Offset.Zero) {
                             change.consume()
                             currentFraction = touchOffsetToArcProgress(change.position, w, h)
                             latestProgress = currentFraction
-                            onProgressChange(currentFraction)
+                            currentOnProgressChange(currentFraction)
                         }
                     }
                 }
