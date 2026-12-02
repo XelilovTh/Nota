@@ -19,6 +19,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.ui.text.style.TextAlign
+import com.xelilovth.nota.domain.model.ChartGenre
+import com.xelilovth.nota.domain.model.ChartGenres
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -198,6 +206,9 @@ fun HomeScreen(
                     }
                 }
             }
+        }
+        item(key = "charts") {
+            TopChartsSection(onOpenChart = { genre -> navController.navigateSingle(AppRoute.chart(genre.id)) })
         }
         if (!hasPermission) {
             item {
@@ -382,6 +393,51 @@ private fun EmptyMessage(title: String, message: String, action: () -> Unit) {
     }
 }
 
+/** Home row of chart genres; each opens the genre's top 100 (online, streamed on demand). */
+@Composable
+private fun TopChartsSection(onOpenChart: (ChartGenre) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing)) {
+        Column {
+            SectionHeading("Top charts")
+            Text(
+                "What people are listening to right now",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing)) {
+            items(ChartGenres.all, key = { "chart:${it.id}" }) { genre ->
+                GlassSurface(
+                    modifier = Modifier
+                        .width(AppDimens.ChartGenreCardWidth)
+                        .height(AppDimens.ChartGenreCardHeight),
+                    shape = MaterialTheme.shapes.large,
+                    subtle = genre.id != 0,
+                    elevated = genre.id == 0,
+                    onClick = { onOpenChart(genre) },
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(AppDimens.CardPadding),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Icon(
+                            if (genre.id == 0) Icons.Outlined.Public else Icons.Outlined.MusicNote,
+                            contentDescription = null,
+                            modifier = Modifier.size(AppDimens.IconSizeSmall),
+                        )
+                        Text(
+                            genre.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun SectionHeading(title: String) {
     Text(title, style = MaterialTheme.typography.titleLarge)
@@ -390,6 +446,7 @@ internal fun SectionHeading(title: String) {
 @Composable
 internal fun CompactTrackRow(
     track: Track,
+    rank: Int? = null,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
     isFavorite: Boolean = false,
@@ -410,6 +467,15 @@ internal fun CompactTrackRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
         ) {
+            if (rank != null) {
+                Text(
+                    rank.toString(),
+                    modifier = Modifier.width(AppDimens.ChartRankWidth),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
             TrackArtwork(
                 trackId = track.id,
                 trackUri = track.uri,

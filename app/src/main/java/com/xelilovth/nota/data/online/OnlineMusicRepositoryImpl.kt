@@ -17,6 +17,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
@@ -51,6 +52,7 @@ class OnlineMusicRepositoryImpl @Inject constructor(
     private val onlineMetaFile by lazy { File(context.filesDir, ONLINE_META_FILE) }
 
     private val streamUrlCache = ConcurrentHashMap<String, CachedStreamUrl>()
+    private val chartMatchPrefs by lazy { context.getSharedPreferences(CHART_MATCH_PREFS, Context.MODE_PRIVATE) }
     private val onlineMetaMap = ConcurrentHashMap<Long, Track>()
 
     private val _offlineTracks = MutableStateFlow<List<Track>>(emptyList())
@@ -105,10 +107,13 @@ class OnlineMusicRepositoryImpl @Inject constructor(
             return@withContext cached.url
         }
 
-        val resolved = runCatching { resolveViaNewPipe(cleanId) }
+        // Chart tracks ("q:" ids) are looked up by "artist - title" the first time they play.
+        val videoId = if (isChartOnlineId(cleanId)) resolveChartVideoId(cleanId) ?: return@withContext null else cleanId
+
+        val resolved = runCatching { resolveViaNewPipe(videoId) }
             .onFailure { if (it is CancellationException) throw it }
             .getOrNull()
-            ?: resolveViaPiped(cleanId)
+            ?: resolveViaPiped(videoId)
 
         if (!resolved.isNullOrBlank()) {
             streamUrlCache[cleanId] = CachedStreamUrl(resolved, now)
@@ -195,6 +200,21 @@ class OnlineMusicRepositoryImpl @Inject constructor(
         if (!track.isOnline) return
         cacheOnlineTrackInternal(track)
         persistOnlineMeta()
+    }
+
+    /** Finds (once, then remembers) the YouTube video for a chart track's "artist - title". */
+    private fun resolveChartVideoId(onlineId: String): String? {
+        chartMatchPrefs.getString(onlineId, null)?.let { return it }
+        val (artist, title) = chartArtistAndTitle(onlineId) ?: return null
+        val query = "$artist $title"
+        val candidates = runCatching { searchViaNewPipe(query) }
+            .onFailure { if (it is CancellationException) throw it }
+            .getOrNull()
+            .orEmpty()
+            .ifEmpty { searchViaPiped(query) }
+        val videoId = pickChartMatch(candidates, title)?.onlineId ?: return null
+        chartMatchPrefs.edit().putString(onlineId, videoId).apply()
+        return videoId
     }
 
     private fun searchViaNewPipe(query: String): List<Track> {
@@ -544,6 +564,50 @@ class OnlineMusicRepositoryImpl @Inject constructor(
 
         @Volatile
         private var newPipeInitialized = false
+
+        private const val CHART_ID_PREFIX = "q:"
+        private const val CHART_ID_SEPARATOR = "\u001F"
+        private const val CHART_MATCH_PREFS = "nota_chart_matches"
+        private const val CHART_MATCH_WINDOW = 5
+
+        /**
+         * Online id for a chart entry that has no YouTube id yet: "q:" + URL-safe Base64 of
+         * artist and title, so the id is stable (favorites, downloads and the stream cache key on
+         * it) and safe inside a nota://online/ URI.
+         */
+        fun chartOnlineId(artist: String, title: String): String {
+            val raw = "${artist.trim()}$CHART_ID_SEPARATOR${title.trim()}"
+            return CHART_ID_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(raw.toByteArray(Charsets.UTF_8))
+        }
+
+        fun isChartOnlineId(onlineId: String): Boolean = onlineId.startsWith(CHART_ID_PREFIX)
+
+        fun chartArtistAndTitle(onlineId: String): Pair<String, String>? {
+            if (!isChartOnlineId(onlineId)) return null
+            val decoded = runCatching {
+                String(Base64.getUrlDecoder().decode(onlineId.removePrefix(CHART_ID_PREFIX)), Charsets.UTF_8)
+            }.getOrNull() ?: return null
+            val artist = decoded.substringBefore(CHART_ID_SEPARATOR, missingDelimiterValue = "").trim()
+            val title = decoded.substringAfter(CHART_ID_SEPARATOR, missingDelimiterValue = "").trim()
+            return if (artist.isEmpty() || title.isEmpty()) null else artist to title
+        }
+
+        /**
+         * Picks the search result for a chart song: among the first few, the first whose title
+         * contains the song title (ignoring case and punctuation); otherwise the top result.
+         */
+        fun pickChartMatch(candidates: List<Track>, songTitle: String): Track? {
+            val wanted = normalizeForMatch(songTitle.substringBefore(" (").substringBefore(" - "))
+            if (wanted.isNotEmpty()) {
+                candidates.take(CHART_MATCH_WINDOW)
+                    .firstOrNull { normalizeForMatch(it.title).contains(wanted) }
+                    ?.let { return it }
+            }
+            return candidates.firstOrNull()
+        }
+
+        private fun normalizeForMatch(text: String): String =
+            text.lowercase().filter { it.isLetterOrDigit() }
 
         fun extractOnlineId(uri: String): String? =
             uri.removePrefix(ONLINE_URI_PREFIX).takeIf { uri.startsWith(ONLINE_URI_PREFIX) && it.isNotBlank() }

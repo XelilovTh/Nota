@@ -13,6 +13,7 @@ object AppRoute {
     const val SLEEP_TIMER = "sleep_timer"
     const val LYRICS = "lyrics"
     const val NOW_PLAYING = "now_playing"
+    const val CHART = "chart/{genreId}"
 
     val bottomTabs = listOf(HOME, PLAYLISTS, SEARCH, LIBRARY)
 
@@ -20,6 +21,8 @@ object AppRoute {
         val encoded = URLEncoder.encode(playlistId, StandardCharsets.UTF_8.name()).replace("+", "%20")
         return "playlist/$encoded"
     }
+
+    fun chart(genreId: Int): String = "chart/$genreId"
 
     fun homeActionRoute(action: String): String? = when (action) {
         "search" -> SEARCH

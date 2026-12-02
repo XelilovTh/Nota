@@ -63,6 +63,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navOptions
 import com.xelilovth.nota.presentation.home.HomeScreen
+import com.xelilovth.nota.presentation.charts.ChartScreen
 import com.xelilovth.nota.presentation.library.LibraryScreen
 import com.xelilovth.nota.presentation.library.LibraryViewModel
 import com.xelilovth.nota.presentation.player.MiniPlayer
@@ -214,6 +215,20 @@ fun NotaApp() {
                         val decodedId = URLDecoder.decode(rawId, StandardCharsets.UTF_8.name())
                         PlaylistDetailScreen(
                             playlistId = decodedId,
+                            onBack = { navController.popBackStack() },
+                            onPlayWithNotificationPermission = requestPlaybackPermission,
+                        )
+                    }
+                    composable(
+                        route = AppRoute.CHART,
+                        arguments = listOf(navArgument("genreId") { type = NavType.StringType }),
+                    ) {
+                        val activeTrackState by remember(playerViewModel) {
+                            playerViewModel.playbackState.map { it.track?.id to it.isPlaying }.distinctUntilChanged()
+                        }.collectAsStateWithLifecycle(initialValue = null to false)
+                        ChartScreen(
+                            activeTrackId = activeTrackState.first,
+                            isPlaying = activeTrackState.second,
                             onBack = { navController.popBackStack() },
                             onPlayWithNotificationPermission = requestPlaybackPermission,
                         )
