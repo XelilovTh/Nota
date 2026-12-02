@@ -769,7 +769,7 @@ class PlaybackRepositoryImpl @Inject constructor(
 
     private companion object {
         const val LISTEN_FLUSH_THRESHOLD_MS = 10_000L
-        const val WIDGET_EQ_INTERVAL_MS = 66L
+        const val WIDGET_EQ_INTERVAL_MS = 83L
         const val PLAYBACK_PREFS_NAME = "nota_playback_state"
         const val KEY_PLAYBACK_SNAPSHOT = "playback_snapshot"
         const val MAX_PERSISTED_QUEUE_ITEMS = 100

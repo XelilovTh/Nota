@@ -3,6 +3,7 @@ package com.xelilovth.nota.data.usage
 import android.content.Context
 import android.util.Log
 import com.xelilovth.nota.BuildConfig
+import com.xelilovth.nota.data.web.NotaWebApi
 import com.xelilovth.nota.di.IoDispatcher
 import com.xelilovth.nota.domain.model.AppUpdate
 import com.xelilovth.nota.domain.model.AppVersions
@@ -72,7 +73,7 @@ class UsageRepositoryImpl @Inject constructor(
 
     private fun sendPing(id: String): AppUpdate? {
         val body = JSONObject().put("id", id).put("v", BuildConfig.VERSION_NAME).toString()
-        val connection = (URL(PING_URL).openConnection() as HttpURLConnection).apply {
+        val connection = (URL(NotaWebApi.PING_URL).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = TIMEOUT_MS
             readTimeout = TIMEOUT_MS
@@ -116,7 +117,6 @@ class UsageRepositoryImpl @Inject constructor(
 
     private companion object {
         const val TAG = "NotaUsage"
-        const val PING_URL = "https://nota-web-xi.vercel.app/api/ping"
         const val TIMEOUT_MS = 10_000
         const val PREFS_NAME = "nota_usage"
         const val KEY_INSTALL_ID = "install_id"
@@ -125,7 +125,7 @@ class UsageRepositoryImpl @Inject constructor(
         const val KEY_LATEST_URL = "latest_url"
         val TRUSTED_URL_PREFIXES = listOf(
             "https://github.com/XelilovTh/Nota/releases/",
-            "https://nota-web-xi.vercel.app/",
+            "${NotaWebApi.BASE_URL}/",
         )
     }
 }

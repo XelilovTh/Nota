@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameMillis
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -25,7 +26,9 @@ fun rememberLowRateCycle(running: Boolean, periodMs: Long, frameIntervalMs: Long
     LaunchedEffect(running, periodMs, frameIntervalMs) {
         if (!running) return@LaunchedEffect
         while (isActive) {
-            progress.floatValue = cycleProgress(SystemClock.uptimeMillis(), periodMs)
+            // withFrameMillis suspends while nothing is being drawn (app in the background, screen
+            // off), so the loop costs nothing there, unlike a bare delay loop.
+            withFrameMillis { progress.floatValue = cycleProgress(SystemClock.uptimeMillis(), periodMs) }
             delay(frameIntervalMs)
         }
     }

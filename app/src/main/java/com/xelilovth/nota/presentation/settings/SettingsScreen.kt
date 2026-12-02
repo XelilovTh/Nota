@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Feedback
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Refresh
@@ -97,6 +98,7 @@ fun SettingsScreen(
     var showGeminiKeyDialog by remember { mutableStateOf(false) }
     var showFolderFilterDialog by remember { mutableStateOf(false) }
     var showDuplicatesDialog by remember { mutableStateOf(false) }
+    var showFeedbackDialog by remember { mutableStateOf(false) }
     var pendingDeleteTrackId by remember { mutableStateOf<Long?>(null) }
 
     val deleteLauncher = rememberLauncherForActivityResult(
@@ -508,6 +510,24 @@ fun SettingsScreen(
                 subtle = false,
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showFeedbackDialog = true }
+                            .padding(AppDimens.CardPadding),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Send feedback", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Ideas, complaints, bugs: write to the developer",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(Icons.Outlined.Feedback, contentDescription = "Send feedback")
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     val update = availableUpdate?.takeIf { settings.usageStatsEnabled }
                     if (update != null) {
                         Row(
@@ -576,6 +596,10 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showFeedbackDialog) {
+        FeedbackDialog(onDismiss = { showFeedbackDialog = false })
     }
 
     if (showFolderFilterDialog) {
