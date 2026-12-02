@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.xelilovth.nota.data.media.SleepTimerManager
 import com.xelilovth.nota.domain.model.AppSettings
+import com.xelilovth.nota.domain.model.AppUpdate
 import com.xelilovth.nota.domain.model.DeleteTrackResult
 import com.xelilovth.nota.domain.model.OfflineStorageLocation
 import com.xelilovth.nota.domain.model.ThemeMode
 import com.xelilovth.nota.domain.model.Track
 import com.xelilovth.nota.domain.repository.LibraryRepository
 import com.xelilovth.nota.domain.repository.SettingsRepository
+import com.xelilovth.nota.domain.repository.UsageRepository
 import com.xelilovth.nota.domain.usecase.ObserveTracksUseCase
 import com.xelilovth.nota.domain.usecase.ScanLibraryUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,6 +28,7 @@ class SettingsViewModel @Inject constructor(
     private val scanLibrary: ScanLibraryUseCase,
     observeTracks: ObserveTracksUseCase,
     private val sleepTimerManager: SleepTimerManager,
+    private val usageRepository: UsageRepository,
 ) : ViewModel() {
     val settings: StateFlow<AppSettings> = settingsRepository.settings
     val geminiApiKey: StateFlow<String> = settingsRepository.geminiApiKey
@@ -35,6 +38,7 @@ class SettingsViewModel @Inject constructor(
     val tracks = observeTracks()
     val sleepTimerRemainingSeconds: StateFlow<Long?> = sleepTimerManager.remainingSeconds
     val sleepTimerActiveMinutes: StateFlow<Int?> = sleepTimerManager.activeMinutes
+    val availableUpdate: StateFlow<AppUpdate?> = usageRepository.availableUpdate
 
     private val _isScanning = MutableStateFlow(false)
     val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
@@ -53,6 +57,11 @@ class SettingsViewModel @Inject constructor(
 
     fun setStreamCacheSizeMb(sizeMb: Int) =
         settingsRepository.setStreamCacheSizeMb(sizeMb)
+
+    fun setUsageStatsEnabled(enabled: Boolean) {
+        settingsRepository.setUsageStatsEnabled(enabled)
+        if (enabled) usageRepository.onAppOpened()
+    }
 
     fun setGeminiApiKey(key: String) = settingsRepository.setGeminiApiKey(key.trim())
 

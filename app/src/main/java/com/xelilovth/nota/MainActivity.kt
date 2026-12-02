@@ -11,13 +11,17 @@ import androidx.core.view.WindowCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xelilovth.nota.domain.model.ThemeMode
+import com.xelilovth.nota.domain.repository.UsageRepository
 import com.xelilovth.nota.presentation.NotaApp
 import com.xelilovth.nota.presentation.settings.SettingsViewModel
 import com.xelilovth.nota.ui.theme.NotaTheme
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var usageRepository: UsageRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.xelilovth.nota.data.media.PlaybackPlayerHolder.session(applicationContext)
@@ -39,5 +43,10 @@ class MainActivity : ComponentActivity() {
                 NotaApp()
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        usageRepository.onAppOpened()
     }
 }

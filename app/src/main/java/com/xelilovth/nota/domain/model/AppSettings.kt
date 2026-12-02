@@ -17,4 +17,6 @@ data class AppSettings(
     val crossfadeSeconds: Int = 0,
     val offlineStorageLocation: OfflineStorageLocation = OfflineStorageLocation.APP_INTERNAL,
     val streamCacheSizeMb: Int = 500,
+    /** Anonymous daily ping (random install ID + app version) that also checks for updates. */
+    val usageStatsEnabled: Boolean = true,
 )

@@ -1,6 +1,9 @@
 package com.xelilovth.nota.presentation.settings
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -22,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Refresh
@@ -60,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.xelilovth.nota.BuildConfig
 import com.xelilovth.nota.R
 import com.xelilovth.nota.domain.model.DeleteTrackResult
 import com.xelilovth.nota.data.media.StreamCacheHolder
@@ -85,6 +90,7 @@ fun SettingsScreen(
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
     val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
     val sleepSeconds by viewModel.sleepTimerRemainingSeconds.collectAsStateWithLifecycle()
+    val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
     val duplicateGroups = remember(tracks) { viewModel.findDuplicateGroups() }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -501,16 +507,72 @@ fun SettingsScreen(
                 shape = MaterialTheme.shapes.large,
                 subtle = false,
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(AppDimens.CardPadding),
-                    verticalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
-                ) {
-                    Text("Nota", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Version 0.4.0 · Local & online music player",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    val update = availableUpdate?.takeIf { settings.usageStatsEnabled }
+                    if (update != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    try {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.downloadUrl)))
+                                    } catch (_: ActivityNotFoundException) {
+                                        Toast.makeText(context, "No browser found", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                .padding(AppDimens.CardPadding),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Update available", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Version ${update.version} is out · Tap to download",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(Icons.Outlined.Download, contentDescription = "Download update")
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = AppDimens.CardPadding, vertical = AppDimens.RowVerticalPadding),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Anonymous usage stats", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Once a day: a random ID and the app version. Also checks for updates.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = settings.usageStatsEnabled,
+                            onCheckedChange = viewModel::setUsageStatsEnabled,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+                            ),
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(AppDimens.CardPadding),
+                        verticalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
+                    ) {
+                        Text("Nota", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Version ${BuildConfig.VERSION_NAME} · Local & online music player",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

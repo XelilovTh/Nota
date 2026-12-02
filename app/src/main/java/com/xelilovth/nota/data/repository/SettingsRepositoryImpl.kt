@@ -70,6 +70,11 @@ class SettingsRepositoryImpl @Inject constructor(
         _settings.value = _settings.value.copy(streamCacheSizeMb = coerced)
     }
 
+    override fun setUsageStatsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_USAGE_STATS_ENABLED, enabled).apply()
+        _settings.value = _settings.value.copy(usageStatsEnabled = enabled)
+    }
+
     override fun addRecentTrack(trackId: Long) {
         val updated = (listOf(trackId) + _recentTrackIds.value.filterNot { it == trackId }).take(10)
         prefs.edit().putString(KEY_RECENT_TRACK_IDS, updated.joinToString(",")).apply()
@@ -152,12 +157,14 @@ class SettingsRepositoryImpl @Inject constructor(
         val storageLocation = OfflineStorageLocation.entries.firstOrNull { it.name == storageName }
             ?: OfflineStorageLocation.APP_INTERNAL
         val streamCacheSizeMb = prefs.getInt(KEY_STREAM_CACHE_SIZE_MB, 500)
+        val usageStatsEnabled = prefs.getBoolean(KEY_USAGE_STATS_ENABLED, true)
         return AppSettings(
             themeMode = themeMode,
             hideShortTracks = hideShort,
             crossfadeSeconds = crossfadeSeconds,
             offlineStorageLocation = storageLocation,
             streamCacheSizeMb = streamCacheSizeMb,
+            usageStatsEnabled = usageStatsEnabled,
         )
     }
 
@@ -252,5 +259,6 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_METADATA_OVERRIDES = "metadata_overrides"
         const val KEY_OFFLINE_STORAGE_LOCATION = "offline_storage_location"
         const val KEY_STREAM_CACHE_SIZE_MB = "stream_cache_size_mb"
+        const val KEY_USAGE_STATS_ENABLED = "usage_stats_enabled"
     }
 }
