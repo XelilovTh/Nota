@@ -16,6 +16,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.xelilovth.nota.AppVisibility
 import com.xelilovth.nota.data.media.AudioEqualizerAnalyzer
 import com.xelilovth.nota.data.media.PlaybackService
 import com.xelilovth.nota.data.media.PlaybackNavigation
@@ -355,7 +356,8 @@ class PlaybackRepositoryImpl @Inject constructor(
             val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
             while (isActive && player.isPlaying) {
                 val screenOn = powerManager?.isInteractive != false
-                if (screenOn && NotaWidgetProvider.hasActiveWidgets(context)) {
+                // While Nota itself is on screen the home-screen widget cannot be seen.
+                if (screenOn && !AppVisibility.isAppVisible && NotaWidgetProvider.hasActiveWidgets(context)) {
                     val levels = AudioEqualizerAnalyzer.nextSmoothedLevels()
                     NotaWidgetProvider.updateEqualizerBars(context, levels, isPlaying = true)
                 }
@@ -767,7 +769,7 @@ class PlaybackRepositoryImpl @Inject constructor(
 
     private companion object {
         const val LISTEN_FLUSH_THRESHOLD_MS = 10_000L
-        const val WIDGET_EQ_INTERVAL_MS = 50L
+        const val WIDGET_EQ_INTERVAL_MS = 66L
         const val PLAYBACK_PREFS_NAME = "nota_playback_state"
         const val KEY_PLAYBACK_SNAPSHOT = "playback_snapshot"
         const val MAX_PERSISTED_QUEUE_ITEMS = 100

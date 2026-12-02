@@ -82,6 +82,9 @@ object PlaybackPlayerHolder {
         }
     }
 
+    /** Whether the player exists and is playing, without creating it. Main thread only. */
+    fun isPlayingIfCreated(): Boolean = instance?.isPlaying == true
+
     fun release() {
         synchronized(this) {
             session?.release()

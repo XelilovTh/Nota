@@ -46,10 +46,15 @@ class NotaWidgetProvider : AppWidgetProvider() {
         private const val REQUEST_CODE_PLAY_PAUSE = 102
         private const val REQUEST_CODE_NEXT = 103
         private const val EQ_BITMAP_SIZE_PX = 96
+        private const val EQ_LEVEL_STEPS = 40
         private val IDLE_LEVELS = floatArrayOf(0.28f, 0.50f, 0.36f, 0.22f)
 
         @Volatile
         private var lastLyricLine: String? = null
+
+        /** Equalizer frame last sent to the launcher; identical frames are not re-sent. */
+        @Volatile
+        private var lastEqFrame: IntArray? = null
 
         fun currentLyricLine(): String? = lastLyricLine
 
@@ -63,6 +68,11 @@ class NotaWidgetProvider : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(context) ?: return
             val ids = manager.getAppWidgetIds(ComponentName(context, NotaWidgetProvider::class.java))
             if (ids.isEmpty()) return
+            // Every update ships a bitmap to the launcher, which then re-renders the widget; that
+            // IPC + redraw is most of the widget's CPU cost, so skip frames that would look the same.
+            val frame = equalizerFrame(levels, isPlaying)
+            if (frame.contentEquals(lastEqFrame)) return
+            lastEqFrame = frame
             val partial = RemoteViews(context.packageName, R.layout.widget_nota).apply {
                 setImageViewBitmap(
                     R.id.widget_eq,
@@ -80,6 +90,7 @@ class NotaWidgetProvider : AppWidgetProvider() {
             lyricLine: String? = lastLyricLine,
         ) {
             lastLyricLine = lyricLine
+            lastEqFrame = null
             context.getSharedPreferences(WIDGET_PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .putString(KEY_TITLE, title)
@@ -164,6 +175,18 @@ class NotaWidgetProvider : AppWidgetProvider() {
             }
 
             appWidgetManager.updateAppWidget(appWidgetIds, views)
+        }
+
+        /** Bar heights quantized to the steps that are visible on a 96 px bitmap, plus the play flag. */
+        internal fun equalizerFrame(levels: FloatArray, isPlaying: Boolean): IntArray {
+            val source = if (isPlaying) levels else IDLE_LEVELS
+            return IntArray(5) { i ->
+                if (i == 4) {
+                    if (isPlaying) 1 else 0
+                } else {
+                    (source.getOrElse(i) { 0.2f }.coerceIn(0.12f, 1f) * EQ_LEVEL_STEPS).toInt()
+                }
+            }
         }
 
         private fun renderEqualizerBitmap(levels: FloatArray, isPlaying: Boolean): Bitmap {

@@ -47,6 +47,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        AppVisibility.isAppVisible = true
         usageRepository.onAppOpened()
+    }
+
+    override fun onStop() {
+        AppVisibility.isAppVisible = false
+        super.onStop()
     }
 }
