@@ -10,6 +10,7 @@ import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import androidx.core.content.ContextCompat
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -128,6 +129,7 @@ class PlaybackRepositoryImpl @Inject constructor(
             }
             publishState()
             savePlaybackSnapshot(player.currentPosition.coerceAtLeast(0L))
+            prefetchNextChartTrack()
         }
         override fun onPlayerError(error: PlaybackException) = handlePlayerError(error)
     }
@@ -223,6 +225,7 @@ class PlaybackRepositoryImpl @Inject constructor(
         player.setMediaItems(mediaItems, index, clampedStartMs)
         player.prepare()
         player.play()
+        prefetchNextChartTrack()
         ensurePlaybackServiceStarted()
         publishState()
         savePlaybackSnapshot(clampedStartMs)
@@ -474,6 +477,28 @@ class PlaybackRepositoryImpl @Inject constructor(
                 }
                 player.volume = (0.2f + 0.8f * (step.toFloat() / steps)).coerceIn(0.2f, 1.0f)
                 if (step < steps) delay(stepDelayMs)
+            }
+        }
+    }
+
+    /**
+     * Chart tracks find their YouTube video on first play, which takes a few seconds. Looking up
+     * the next one in the background lets "next" start right away.
+     */
+    private fun prefetchNextChartTrack() {
+        val repository = onlineMusicRepository ?: return
+        val nextIndex = player.nextMediaItemIndex
+        if (nextIndex == C.INDEX_UNSET) return
+        val nextUri = player.getMediaItemAt(nextIndex).localConfiguration?.uri?.toString() ?: return
+        val onlineId = OnlineMusicRepositoryImpl.extractOnlineId(nextUri) ?: return
+        if (!OnlineMusicRepositoryImpl.isChartOnlineId(onlineId)) return
+        scope.launch {
+            try {
+                repository.resolveStreamUrl(onlineId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Best effort: playback resolves it again when the track starts.
             }
         }
     }
