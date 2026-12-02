@@ -1,0 +1,14 @@
+<p>Nota plays the music on your phone and finds the rest online. No account, no ads.</p>
+<p><b>Features</b></p>
+<ul>
+<li>Fast local library: songs, albums, folders, favorites, most played, playlists</li>
+<li>Online search and streaming, with offline download (inside the app or to Music/Nota)</li>
+<li>Top charts on the home screen: Top 100, Pop, Rap / Hip-Hop, Rock, Dance and more</li>
+<li>Time-synced lyrics with translation; optional AI lyrics with your own Gemini or Groq key</li>
+<li>Liquid glass design, light and dark themes</li>
+<li>Home-screen widget with live equalizer bars (can be turned off to save battery)</li>
+<li>Crossfade, sleep timer, headset and Bluetooth buttons (they can start Nota even when it is closed)</li>
+<li>Send feedback to the developer from Settings</li>
+</ul>
+<p><b>Network services</b></p>
+<p>Online search and streaming use YouTube (via NewPipe Extractor). Top charts come from Deezer. Lyrics come from public lyrics services; AI lyrics use Google Gemini or Groq only if you add your own key. Anonymous usage stats (a random ID and the app version, once a day) are opt-in in this build. Privacy policy: https://nota-web-xi.vercel.app/privacy</p>

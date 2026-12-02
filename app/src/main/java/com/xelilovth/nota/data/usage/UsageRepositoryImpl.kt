@@ -56,7 +56,7 @@ class UsageRepositoryImpl @Inject constructor(
             try {
                 val latest = sendPing(installId())
                 prefs.edit().putString(KEY_LAST_PING_DAY, today).apply()
-                if (latest != null) {
+                if (latest != null && BuildConfig.UPDATE_CHECK_ENABLED) {
                     prefs.edit()
                         .putString(KEY_LATEST_VERSION, latest.version)
                         .putString(KEY_LATEST_URL, latest.downloadUrl)
@@ -104,6 +104,8 @@ class UsageRepositoryImpl @Inject constructor(
     }
 
     private fun storedUpdate(): AppUpdate? {
+        // F-Droid builds are signed by F-Droid, so our GitHub APKs would not install over them.
+        if (!BuildConfig.UPDATE_CHECK_ENABLED) return null
         val version = prefs.getString(KEY_LATEST_VERSION, null) ?: return null
         val url = prefs.getString(KEY_LATEST_URL, null) ?: return null
         return AppUpdate(version, url).takeIf { isNewerThanInstalled(it) && isTrustedDownloadUrl(url) }

@@ -1,0 +1,14 @@
+<p>Nota telefonundakı mahnıları çalır, olmayanı internetdə tapır. Qeydiyyat və reklam yoxdur.</p>
+<p><b>İmkanlar</b></p>
+<ul>
+<li>Sürətli lokal kitabxana: mahnılar, albomlar, qovluqlar, sevimlilər, ən çox dinlənənlər, pleylistlər</li>
+<li>Onlayn axtarış və dinləmə, internetsiz dinləmək üçün endirmə</li>
+<li>Ana ekranda top chart-lar: Top 100, Pop, Rap / Hip-Hop, Rock, Dance və s.</li>
+<li>Mahnı oxunduqca sinxron sözlər və tərcümə; istəsən öz Gemini və ya Groq açarınla AI sözlər</li>
+<li>Liquid glass dizayn, işıqlı və tünd tema</li>
+<li>Canlı ekvalayzerli widget (batareya üçün söndürmək olar)</li>
+<li>Crossfade, yuxu taymeri, qulaqcıq və Bluetooth düymələri (tətbiq bağlı olanda da işə salır)</li>
+<li>Ayarlardan tərtibatçıya rəy göndərmək</li>
+</ul>
+<p><b>Şəbəkə xidmətləri</b></p>
+<p>Onlayn axtarış və dinləmə YouTube (NewPipe Extractor) ilə işləyir. Top chart-lar Deezer-dəndir. AI sözlər yalnız öz açarını əlavə etsən Google Gemini və ya Groq istifadə edir. Anonim statistika (gündə bir dəfə təsadüfi ID və versiya) bu build-də istəyə bağlıdır. Məxfilik: https://nota-web-xi.vercel.app/privacy</p>

@@ -1,6 +1,7 @@
 package com.xelilovth.nota.data.repository
 
 import android.content.Context
+import com.xelilovth.nota.BuildConfig
 import com.xelilovth.nota.domain.model.AppSettings
 import com.xelilovth.nota.domain.model.OfflineStorageLocation
 import com.xelilovth.nota.domain.model.ThemeMode
@@ -162,7 +163,8 @@ class SettingsRepositoryImpl @Inject constructor(
         val storageLocation = OfflineStorageLocation.entries.firstOrNull { it.name == storageName }
             ?: OfflineStorageLocation.APP_INTERNAL
         val streamCacheSizeMb = prefs.getInt(KEY_STREAM_CACHE_SIZE_MB, 500)
-        val usageStatsEnabled = prefs.getBoolean(KEY_USAGE_STATS_ENABLED, true)
+        // On by default for GitHub builds, opt-in on F-Droid (see app/build.gradle.kts).
+        val usageStatsEnabled = prefs.getBoolean(KEY_USAGE_STATS_ENABLED, BuildConfig.USAGE_STATS_DEFAULT)
         val widgetAnimationEnabled = prefs.getBoolean(KEY_WIDGET_ANIMATION_ENABLED, true)
         return AppSettings(
             themeMode = themeMode,

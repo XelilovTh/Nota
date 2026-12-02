@@ -1,0 +1,1 @@
+Top charts on Home (genre cards with cover art, chart pages with a cover collage). New glass look. Send feedback from Settings. Headset buttons start Nota even when it is closed. Less battery use: fewer animation frames while playing; lighter widget equalizer with an on/off switch.

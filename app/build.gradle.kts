@@ -13,9 +13,19 @@ val releaseKeyPassword = providers.environmentVariable("NOTA_RELEASE_KEY_PASSWOR
 val hasReleaseSigning = listOf(releaseKeystorePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
     .all { !it.isNullOrBlank() }
 
+// "github" (default): APKs published on GitHub Releases, signed with our key; the app checks for
+// updates and anonymous usage stats are on by default.
+// "fdroid": built and signed by F-Droid (pass -Pnota.distribution=fdroid). No update notice (our
+// GitHub APKs would not install over F-Droid's signature) and usage stats are opt-in.
+val distribution = providers.gradleProperty("nota.distribution").orNull ?: "github"
+require(distribution == "github" || distribution == "fdroid") {
+    "Unknown nota.distribution '$distribution' (expected github or fdroid)"
+}
+val isFdroid = distribution == "fdroid"
+
 gradle.taskGraph.whenReady {
     val requestsRelease = allTasks.any { it.name.contains("Release", ignoreCase = true) }
-    if (requestsRelease && !hasReleaseSigning) {
+    if (requestsRelease && !hasReleaseSigning && !isFdroid) {
         throw org.gradle.api.GradleException(
             "Release APK signing is not configured. Provide the NOTA_RELEASE_* signing environment variables.",
         )
@@ -29,9 +39,12 @@ android {
         applicationId = "com.xelilovth.nota"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.4.3"
+        versionCode = 8
+        versionName = "0.4.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "DISTRIBUTION", "\"$distribution\"")
+        buildConfigField("boolean", "UPDATE_CHECK_ENABLED", (!isFdroid).toString())
+        buildConfigField("boolean", "USAGE_STATS_DEFAULT", (!isFdroid).toString())
     }
     buildFeatures {
         compose = true
@@ -55,7 +68,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = if (hasReleaseSigning) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            signingConfig = when {
+                hasReleaseSigning -> signingConfigs.getByName("release")
+                isFdroid -> null // F-Droid signs the APK itself
+                else -> signingConfigs.getByName("debug")
+            }
         }
     }
     compileOptions {

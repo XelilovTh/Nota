@@ -1,0 +1,1 @@
+Free software under GPL-3.0. Privacy policy link in Settings > About. Builds for F-Droid: no in-app update notice, usage stats are opt-in.

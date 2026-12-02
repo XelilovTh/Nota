@@ -103,3 +103,11 @@ jobs:
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+      # F-Droid builds Nota from source with -Pnota.distribution=fdroid and signs it itself.
+      # Make sure that build keeps working without any signing configuration.
+      - name: Build F-Droid variant (unsigned)
+        run: |
+          ./gradlew --no-daemon assembleRelease -Pnota.distribution=fdroid
+          ls -l app/build/outputs/apk/release/
+          test -f app/build/outputs/apk/release/app-release-unsigned.apk

@@ -1,0 +1,33 @@
+# Draft for https://gitlab.com/fdroid/fdroiddata (metadata/com.xelilovth.nota.yml).
+# Submit as a merge request; see docs/fdroid/SUBMIT.md.
+Categories:
+  - Multimedia
+License: GPL-3.0-or-later
+AuthorName: XelilovTh
+WebSite: https://nota-web-xi.vercel.app
+SourceCode: https://github.com/XelilovTh/Nota
+IssueTracker: https://github.com/XelilovTh/Nota/issues
+Changelog: https://github.com/XelilovTh/Nota/releases
+
+AntiFeatures:
+  NonFreeNet:
+    en-US: Searches and streams music through YouTube, shows top charts from Deezer and, only with
+      the user's own API key, generates lyrics with Google Gemini or Groq.
+
+RepoType: git
+Repo: https://github.com/XelilovTh/Nota.git
+
+Builds:
+  - versionName: 0.4.4
+    versionCode: 8
+    commit: v0.4.4
+    subdir: app
+    gradle:
+      - yes
+    gradleprops:
+      - nota.distribution=fdroid
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.4.4
+CurrentVersionCode: 8

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Feedback
+import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Refresh
@@ -67,6 +68,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xelilovth.nota.BuildConfig
 import com.xelilovth.nota.R
+import com.xelilovth.nota.data.web.NotaWebApi
 import com.xelilovth.nota.domain.model.DeleteTrackResult
 import com.xelilovth.nota.data.media.StreamCacheHolder
 import com.xelilovth.nota.domain.model.OfflineStorageLocation
@@ -593,7 +595,11 @@ fun SettingsScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Anonymous usage stats", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "Once a day: a random ID and the app version. Also checks for updates.",
+                                if (BuildConfig.UPDATE_CHECK_ENABLED) {
+                                    "Once a day: a random ID and the app version. Also checks for updates."
+                                } else {
+                                    "Once a day: a random ID and the app version."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -611,13 +617,37 @@ fun SettingsScreen(
                         )
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                try {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(NotaWebApi.PRIVACY_URL)))
+                                } catch (_: ActivityNotFoundException) {
+                                    Toast.makeText(context, "No browser found", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            .padding(AppDimens.CardPadding),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Privacy policy", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "What Nota sends, to whom, and why",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(Icons.Outlined.PrivacyTip, contentDescription = "Privacy policy")
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(AppDimens.CardPadding),
                         verticalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
                     ) {
                         Text("Nota", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Version ${BuildConfig.VERSION_NAME} · Local & online music player",
+                            "Version ${BuildConfig.VERSION_NAME} · Free software (GPL-3.0)",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

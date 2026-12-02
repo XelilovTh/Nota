@@ -32,6 +32,8 @@ Qapı xəta verərsə:
 - `.github/workflows/android-build.yml` istənilən branch-a `push` və `pull_request` zamanı avtomatik işə düşür və `nota-debug-apk`, `nota-release-apk` (imzalı) və `nota-lint-test-reports` artifact-larını yaradır.
 - Repo tarixçəsi silinmir və yenidən yazılmır (`git push --force` və `rebase` ilə tarixçə dəyişdirilmir).
 - Kredensial, API açarı, keystore və ya token heç vaxt commit olunmur.
+- **Lisenziya:** layihə GPL-3.0-or-later-dir (`LICENSE`; NewPipe Extractor GPL-3.0 olduğu üçün məcburidir). Yeni asılılıq GPL-3.0 ilə uyğun lisenziyalı olmalıdır və qapalı SDK (Firebase, Play Services, reklam/analitika SDK-ları) əlavə olunmur.
+- **Paylanma:** `-Pnota.distribution=github|fdroid` (default `github`). `fdroid` build imzasızdır, yeniləmə bildirişi yoxdur, anonim statistika default sönükdür (`BuildConfig.UPDATE_CHECK_ENABLED`, `USAGE_STATS_DEFAULT`). CI hər push-da F-Droid variantını da build edir. Mağaza mətnləri və ekran görüntüləri: `fastlane/metadata/android/`; F-Droid müraciəti: `docs/fdroid/`.
 
 ## İcazələr və Manifest
 - API 33+: `READ_MEDIA_AUDIO`
