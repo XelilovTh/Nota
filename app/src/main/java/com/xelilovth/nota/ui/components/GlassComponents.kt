@@ -10,12 +10,7 @@ import android.util.Size
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -52,7 +47,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -163,27 +157,19 @@ fun BreathingAmbientBackground(
     val isDark = !glassColors.subtleRowBorder
     val context = LocalContext.current
 
-    val infiniteBreathState: State<Float>? = if (isPlaying) {
-        val infiniteTransition = rememberInfiniteTransition(label = "breathingAmbient")
-        infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 5500, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "infiniteBreath",
-        )
-    } else {
-        null
-    }
+    // 5.5 s in, 5.5 s out. Ticks at ~8 fps: one step moves the orbs by about a pixel.
+    val breathCycle = rememberLowRateCycle(
+        running = isPlaying,
+        periodMs = BREATH_PERIOD_MS,
+        frameIntervalMs = BREATH_FRAME_INTERVAL_MS,
+    )
     val breathWeightState = animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0f,
         animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
         label = "breathWeight",
     )
     val readBreath: () -> Float = {
-        val infiniteBreath = infiniteBreathState?.value ?: 0.5f
+        val infiniteBreath = FastOutSlowInEasing.transform(pingPong(breathCycle.value))
         0.5f + (infiniteBreath - 0.5f) * breathWeightState.value
     }
 
@@ -309,20 +295,11 @@ fun AudioWaveformVisualizer(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val phaseState: State<Float>? = if (isPlaying) {
-        val infiniteTransition = rememberInfiniteTransition(label = "waveformVisualizer")
-        infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = (2.0 * PI).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1400, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "wavePhase",
-        )
-    } else {
-        null
-    }
+    val waveCycle = rememberLowRateCycle(
+        running = isPlaying,
+        periodMs = WAVE_PERIOD_MS,
+        frameIntervalMs = WAVE_FRAME_INTERVAL_MS,
+    )
     val playWeightState = animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0f,
         animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
@@ -344,7 +321,7 @@ fun AudioWaveformVisualizer(
             height = AppDimens.VisualizerHeight,
         ),
     ) {
-        val phase = phaseState?.value ?: 0f
+        val phase = waveCycle.value * (2.0 * PI).toFloat()
         val playWeight = playWeightState.value
         val barColor = onSurface.copy(alpha = barAlphaState.value)
         val barWidthPx = AppDimens.VisualizerBarWidth.toPx()
@@ -371,6 +348,11 @@ fun AudioWaveformVisualizer(
         }
     }
 }
+
+private const val BREATH_PERIOD_MS = 11_000L
+private const val BREATH_FRAME_INTERVAL_MS = 125L
+private const val WAVE_PERIOD_MS = 1_400L
+private const val WAVE_FRAME_INTERVAL_MS = 66L
 
 private fun loadSmallArtworkThumbnail(context: Context, trackUri: String): Bitmap? = runCatching {
     val uri = Uri.parse(trackUri)
