@@ -19,11 +19,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import com.xelilovth.nota.presentation.charts.ChartCoversViewModel
+import com.xelilovth.nota.presentation.charts.ChartGenreCard
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.height
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.ui.text.style.TextAlign
 import com.xelilovth.nota.domain.model.ChartGenre
 import com.xelilovth.nota.domain.model.ChartGenres
@@ -395,7 +394,11 @@ private fun EmptyMessage(title: String, message: String, action: () -> Unit) {
 
 /** Home row of chart genres; each opens the genre's top 100 (online, streamed on demand). */
 @Composable
-private fun TopChartsSection(onOpenChart: (ChartGenre) -> Unit) {
+private fun TopChartsSection(
+    onOpenChart: (ChartGenre) -> Unit,
+    coversViewModel: ChartCoversViewModel = hiltViewModel(),
+) {
+    val leaders by coversViewModel.leaders.collectAsStateWithLifecycle()
     Column(verticalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing)) {
         Column {
             SectionHeading("Top charts")
@@ -407,36 +410,20 @@ private fun TopChartsSection(onOpenChart: (ChartGenre) -> Unit) {
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing)) {
             items(ChartGenres.all, key = { "chart:${it.id}" }) { genre ->
-                GlassSurface(
-                    modifier = Modifier
-                        .width(AppDimens.ChartGenreCardWidth)
-                        .height(AppDimens.ChartGenreCardHeight),
-                    shape = MaterialTheme.shapes.large,
-                    subtle = genre.id != 0,
-                    elevated = genre.id == 0,
+                // Cards load their chart's cover only once they scroll into view.
+                LaunchedEffect(genre.id) { coversViewModel.load(genre.id) }
+                ChartGenreCard(
+                    genre = genre,
+                    leader = leaders[genre.id],
                     onClick = { onOpenChart(genre) },
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(AppDimens.CardPadding),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Icon(
-                            if (genre.id == 0) Icons.Outlined.Public else Icons.Outlined.MusicNote,
-                            contentDescription = null,
-                            modifier = Modifier.size(AppDimens.IconSizeSmall),
-                        )
-                        Text(
-                            genre.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                )
             }
         }
     }
 }
+
+/** Top chart positions shown larger and bolder. */
+private const val PODIUM_SIZE = 3
 
 @Composable
 internal fun SectionHeading(title: String) {
@@ -468,11 +455,13 @@ internal fun CompactTrackRow(
             horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
         ) {
             if (rank != null) {
+                val isPodium = rank <= PODIUM_SIZE
                 Text(
                     rank.toString(),
                     modifier = Modifier.width(AppDimens.ChartRankWidth),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = if (isPodium) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelLarge,
+                    fontWeight = if (isPodium) FontWeight.Black else FontWeight.Normal,
+                    color = if (isPodium) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
             }

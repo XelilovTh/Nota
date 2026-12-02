@@ -10,6 +10,11 @@ import android.util.Size
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -404,6 +409,10 @@ private fun calculateThumbnailSampleSize(
 }
 
 private const val GLASS_BLUR_INPUT_SCALE = 0.5f
+private const val GLASS_PRESSED_SCALE = 0.97f
+private const val GLASS_PRESS_DAMPING = 0.6f
+private const val GLASS_SHEEN_FADE_END = 0.55f
+private const val GLASS_RIM_MID = 0.45f
 
 @Composable
 fun GlassSurface(
@@ -442,16 +451,53 @@ fun GlassSurface(
         Modifier.background(tint)
     }
 
+    // Pressing a glass surface sinks it slightly; only clickable surfaces get the extra layer.
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressModifier = if (onClick != null) {
+        val pressed by interactionSource.collectIsPressedAsState()
+        val pressScale by animateFloatAsState(
+            targetValue = if (pressed) GLASS_PRESSED_SCALE else 1f,
+            animationSpec = spring(dampingRatio = GLASS_PRESS_DAMPING, stiffness = Spring.StiffnessMediumLow),
+            label = "glassPress",
+        )
+        Modifier.graphicsLayer {
+            scaleX = pressScale
+            scaleY = pressScale
+        }
+    } else {
+        Modifier
+    }
     val clickModifier = if (onClick != null) {
-        Modifier.clickable(onClick = onClick)
+        Modifier.clickable(
+            interactionSource = interactionSource,
+            indication = LocalIndication.current,
+            onClick = onClick,
+        )
     } else {
         Modifier
     }
 
+    // Light catching the top of the glass: a vertical sheen that fades out by mid-height.
+    val sheenColor = if (subtle) glass.sheenSubtleTop else glass.sheenTop
+    val sheenModifier = Modifier.drawWithCache {
+        val sheen = Brush.verticalGradient(
+            0f to sheenColor,
+            GLASS_SHEEN_FADE_END to Color.Transparent,
+            startY = 0f,
+            endY = size.height,
+        )
+        onDrawBehind { drawRect(sheen) }
+    }
+
     val borderModifier = if (!(subtle && !glass.subtleRowBorder)) {
         val resolvedBorderWidth = if (subtle) AppDimens.GlassSubtleBorderWidth else borderWidth
-        val borderBrush = remember(glass.borderHighlight, glass.borderEdge) {
-            Brush.linearGradient(colors = listOf(glass.borderHighlight, glass.borderEdge))
+        // Bright top rim, faint sides, a little reflected light along the bottom, like real glass.
+        val borderBrush = remember(glass.borderHighlight, glass.borderEdge, glass.borderBottomRim) {
+            Brush.verticalGradient(
+                0f to glass.borderHighlight,
+                GLASS_RIM_MID to glass.borderEdge,
+                1f to glass.borderBottomRim,
+            )
         }
         Modifier.border(
             width = resolvedBorderWidth,
@@ -464,8 +510,10 @@ fun GlassSurface(
 
     Box(
         modifier = modifier
+            .then(pressModifier)
             .clip(shape)
             .then(backdropModifier)
+            .then(sheenModifier)
             .then(borderModifier)
             .then(clickModifier),
     ) {

@@ -63,15 +63,13 @@ fun ChartScreen(
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                    Column {
-                        Text(state.genre.name, style = MaterialTheme.typography.headlineMedium)
-                        Text(
-                            "Most played right now",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    Text(
+                        "Top charts",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
+                ChartHero(genre = state.genre, tracks = state.tracks)
                 if (state.tracks.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing)) {
                         Button(

@@ -35,6 +35,12 @@ object AppColors {
     val DarkSurfaceContainerHighest = Color(0xFF282828)
     val DarkError = Color(0xFFFF6B6B)
     val DarkOnError = Color(0xFF1A0000)
+
+    /** Text and scrim over cover art (chart cards, chart header): same in both themes. */
+    val OnImage = Color(0xFFFFFFFF)
+    val OnImageVariant = Color(0xCCFFFFFF)
+    val ImageScrimTop = Color(0x00000000)
+    val ImageScrimBottom = Color(0xC7000000)
 }
 
 @Immutable
@@ -52,6 +58,11 @@ data class GlassColors(
     val liquidLensRimBright: Color,
     val liquidLensRimSoft: Color,
     val subtleRowBorder: Boolean,
+    /** Light caught by the top of the glass (fades out by mid-height). */
+    val sheenTop: Color,
+    val sheenSubtleTop: Color,
+    /** Faint reflected light along the bottom rim of the border. */
+    val borderBottomRim: Color,
 )
 
 val LightGlassColors = GlassColors(
@@ -68,6 +79,9 @@ val LightGlassColors = GlassColors(
     liquidLensRimBright = Color(0xFFFFFFFF),
     liquidLensRimSoft = Color(0x26000000),
     subtleRowBorder = true,
+    sheenTop = Color(0x8CFFFFFF),
+    sheenSubtleTop = Color(0x4DFFFFFF),
+    borderBottomRim = Color(0x3D000000),
 )
 
 val DarkGlassColors = GlassColors(
@@ -76,12 +90,15 @@ val DarkGlassColors = GlassColors(
     surfaceSubtleTint = Color(0x471E1E1E),
     sheetBackground = Color(0xFF161616),
     sheetScrim = Color(0x85000000),
-    borderHighlight = Color(0x1CFFFFFF),
-    borderEdge = Color(0x05FFFFFF),
+    borderHighlight = Color(0x33FFFFFF),
+    borderEdge = Color(0x08FFFFFF),
     ambientOrbPrimary = Color(0x26FFFFFF),
     ambientOrbSecondary = Color(0x18A8A8A8),
     liquidLensFill = Color(0x2EFFFFFF),
     liquidLensRimBright = Color(0x38FFFFFF),
     liquidLensRimSoft = Color(0x08FFFFFF),
     subtleRowBorder = false,
+    sheenTop = Color(0x17FFFFFF),
+    sheenSubtleTop = Color(0x0DFFFFFF),
+    borderBottomRim = Color(0x14FFFFFF),
 )

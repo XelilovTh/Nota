@@ -13,8 +13,8 @@ object AppDimens {
     val BorderWidth = 1.dp
     val RowVerticalPadding = 10.dp
     val ArtworkSmallSize = 44.dp
-    val ChartGenreCardWidth = 136.dp
-    val ChartGenreCardHeight = 84.dp
+    val ChartGenreCardSize = 148.dp
+    val ChartHeroHeight = 232.dp
     val ChartRankWidth = 28.dp
     val PlayButtonSize = 64.dp
     val IconSizeSmall = 18.dp
