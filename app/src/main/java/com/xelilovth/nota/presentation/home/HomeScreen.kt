@@ -398,7 +398,8 @@ private fun TopChartsSection(
     onOpenChart: (ChartGenre) -> Unit,
     coversViewModel: ChartCoversViewModel = hiltViewModel(),
 ) {
-    val leaders by coversViewModel.leaders.collectAsStateWithLifecycle()
+    val tops by coversViewModel.tops.collectAsStateWithLifecycle()
+    val covers = remember(tops) { ChartCoversViewModel.distinctCovers(ChartGenres.all, tops) }
     Column(verticalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing)) {
         Column {
             SectionHeading("Top charts")
@@ -414,7 +415,7 @@ private fun TopChartsSection(
                 LaunchedEffect(genre.id) { coversViewModel.load(genre.id) }
                 ChartGenreCard(
                     genre = genre,
-                    leader = leaders[genre.id],
+                    cover = covers[genre.id],
                     onClick = { onOpenChart(genre) },
                 )
             }

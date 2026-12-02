@@ -72,9 +72,10 @@ private fun CoverTile(track: Track, modifier: Modifier) {
 @Composable
 fun ChartGenreCard(
     genre: ChartGenre,
-    leader: Track?,
+    cover: ChartCover?,
     onClick: () -> Unit,
 ) {
+    val leader = cover?.track
     GlassSurface(
         modifier = Modifier.size(AppDimens.ChartGenreCardSize),
         shape = MaterialTheme.shapes.large,
@@ -102,9 +103,9 @@ fun ChartGenreCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (leader != null) {
+                if (cover != null) {
                     Text(
-                        "1 · ${leader.title}",
+                        "${cover.rank} · ${cover.track.title}",
                         style = MaterialTheme.typography.labelSmall,
                         color = AppColors.OnImageVariant,
                         maxLines = 1,
