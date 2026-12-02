@@ -58,6 +58,8 @@ class SettingsViewModel @Inject constructor(
     fun setStreamCacheSizeMb(sizeMb: Int) =
         settingsRepository.setStreamCacheSizeMb(sizeMb)
 
+    fun setWidgetAnimationEnabled(enabled: Boolean) = settingsRepository.setWidgetAnimationEnabled(enabled)
+
     fun setUsageStatsEnabled(enabled: Boolean) {
         settingsRepository.setUsageStatsEnabled(enabled)
         if (enabled) usageRepository.onAppOpened()

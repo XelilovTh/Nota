@@ -132,4 +132,24 @@ class SettingsViewModelTest {
         assertTrue(SettingsRepositoryImpl(context).settings.value.usageStatsEnabled)
         assertEquals(1, usageRepo.openedCount)
     }
+
+    @Test
+    fun widgetAnimationIsOnByDefaultAndPersists() {
+        val context = RuntimeEnvironment.getApplication()
+        val settingsRepo = SettingsRepositoryImpl(context)
+        val libraryRepo = FakeLibraryRepository()
+        val viewModel = SettingsViewModel(
+            settingsRepo,
+            libraryRepo,
+            ScanLibraryUseCase(libraryRepo),
+            ObserveTracksUseCase(libraryRepo),
+            SleepTimerManager(FakePlaybackRepository()),
+            FakeUsageRepository(),
+        )
+
+        assertTrue(viewModel.settings.value.widgetAnimationEnabled)
+        viewModel.setWidgetAnimationEnabled(false)
+        assertFalse(viewModel.settings.value.widgetAnimationEnabled)
+        assertFalse(SettingsRepositoryImpl(context).settings.value.widgetAnimationEnabled)
+    }
 }

@@ -25,6 +25,7 @@ interface SettingsRepository {
     fun setOfflineStorageLocation(location: OfflineStorageLocation) = Unit
     fun setStreamCacheSizeMb(sizeMb: Int) = Unit
     fun setUsageStatsEnabled(enabled: Boolean) = Unit
+    fun setWidgetAnimationEnabled(enabled: Boolean) = Unit
     fun addRecentTrack(trackId: Long)
     fun setGeminiApiKey(key: String) = Unit
     fun setGroqApiKey(key: String) = Unit

@@ -139,41 +139,70 @@ fun SettingsScreen(
                 shape = MaterialTheme.shapes.large,
                 subtle = false,
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(AppDimens.CardPadding),
-                    verticalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
-                ) {
-                    Text("Theme", style = MaterialTheme.typography.titleMedium)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(AppDimens.CardPadding),
+                        verticalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
                     ) {
-                        ThemeMode.entries.forEach { mode ->
-                            val selected = settings.themeMode == mode
-                            FilterChip(
-                                selected = selected,
-                                onClick = { viewModel.setThemeMode(mode) },
-                                border = null,
-                                label = {
-                                    Text(
-                                        when (mode) {
-                                            ThemeMode.SYSTEM -> "System"
-                                            ThemeMode.LIGHT -> "Light"
-                                            ThemeMode.DARK -> "Dark"
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 1,
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    labelColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
-                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
-                                modifier = Modifier.weight(1f),
+                        Text("Theme", style = MaterialTheme.typography.titleMedium)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
+                        ) {
+                            ThemeMode.entries.forEach { mode ->
+                                val selected = settings.themeMode == mode
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { viewModel.setThemeMode(mode) },
+                                    border = null,
+                                    label = {
+                                        Text(
+                                            when (mode) {
+                                                ThemeMode.SYSTEM -> "System"
+                                                ThemeMode.LIGHT -> "Light"
+                                                ThemeMode.DARK -> "Dark"
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        labelColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = AppDimens.CardPadding, vertical = AppDimens.RowVerticalPadding),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Widget animation", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Moving equalizer bars on the home screen. Off saves battery",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        Switch(
+                            checked = settings.widgetAnimationEnabled,
+                            onCheckedChange = viewModel::setWidgetAnimationEnabled,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+                            ),
+                        )
                     }
                 }
             }

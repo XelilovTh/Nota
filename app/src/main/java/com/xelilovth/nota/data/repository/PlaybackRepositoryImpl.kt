@@ -357,11 +357,14 @@ class PlaybackRepositoryImpl @Inject constructor(
             while (isActive && player.isPlaying) {
                 val screenOn = powerManager?.isInteractive != false
                 // While Nota itself is on screen the home-screen widget cannot be seen.
+                val animate = settingsRepository.settings.value.widgetAnimationEnabled
                 if (screenOn && !AppVisibility.isAppVisible && NotaWidgetProvider.hasActiveWidgets(context)) {
-                    val levels = AudioEqualizerAnalyzer.nextSmoothedLevels()
+                    // With animation off the bars freeze in a still "playing" pose; identical
+                    // frames are not re-sent, so this costs one update and then nothing.
+                    val levels = if (animate) AudioEqualizerAnalyzer.nextSmoothedLevels() else WIDGET_STILL_LEVELS
                     NotaWidgetProvider.updateEqualizerBars(context, levels, isPlaying = true)
                 }
-                delay(WIDGET_EQ_INTERVAL_MS)
+                delay(if (animate) WIDGET_EQ_INTERVAL_MS else WIDGET_EQ_IDLE_CHECK_MS)
             }
         }
     }
@@ -770,6 +773,8 @@ class PlaybackRepositoryImpl @Inject constructor(
     private companion object {
         const val LISTEN_FLUSH_THRESHOLD_MS = 10_000L
         const val WIDGET_EQ_INTERVAL_MS = 83L
+        const val WIDGET_EQ_IDLE_CHECK_MS = 1_000L
+        val WIDGET_STILL_LEVELS = floatArrayOf(0.45f, 0.8f, 0.6f, 0.35f)
         const val PLAYBACK_PREFS_NAME = "nota_playback_state"
         const val KEY_PLAYBACK_SNAPSHOT = "playback_snapshot"
         const val MAX_PERSISTED_QUEUE_ITEMS = 100

@@ -19,4 +19,6 @@ data class AppSettings(
     val streamCacheSizeMb: Int = 500,
     /** Anonymous daily ping (random install ID + app version) that also checks for updates. */
     val usageStatsEnabled: Boolean = true,
+    /** Live equalizer bars on the home-screen widget; off shows still bars and saves battery. */
+    val widgetAnimationEnabled: Boolean = true,
 )
