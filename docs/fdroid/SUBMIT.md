@@ -2,20 +2,23 @@
 
 Both read store texts and screenshots from `fastlane/metadata/android/`. Nota is GPL-3.0 (see `LICENSE`).
 
-## 1. IzzyOnDroid (fast, uses our signed GitHub APKs)
+## 1. IzzyOnDroid — not submitted
 
-1. Sign in at https://gitlab.com and open https://gitlab.com/IzzyOnDroid/repo/-/issues/new
-2. Title: `Nota (com.xelilovth.nota)`
-3. Body (copy):
-
-   > Please add Nota, a GPL-3.0 music player for local and online music.
-   > Source: https://github.com/XelilovTh/Nota — signed APKs on GitHub Releases (tag `vX.Y.Z`, asset `Nota-vX.Y.Z.apk`).
-   > Fastlane metadata in the repo. Network services: YouTube (NewPipe Extractor), Deezer charts, optional Gemini/Groq with the user's own key.
-   > The GitHub build sends an anonymous daily ping (random install ID + version) that can be turned off in Settings; it is described in the app and at https://nota-web-xi.vercel.app/privacy
-
-Izzy usually answers within days. Updates are picked up from new GitHub Releases automatically.
+Requests now go to https://codeberg.org/IzzyOnDroid/repodata/issues (the GitLab project is archived).
+Their App Inclusion Policy rejects apps "fully or in part created by generative AI tools" and they label
+submissions by LLM use. Nota is developed with AI coding agents, so we did not submit there (2026-12-03).
+Users who want auto-updates outside F-Droid can use Obtainium (button on the website).
 
 ## 2. F-Droid (official repo, built from source by F-Droid)
+
+**When:** F-Droid's Quality rule 6 asks for at least 3 months of active development (first commit
+2026-11-24), unless the app already has users. Open the merge request on or after **2027-02-24**.
+
+**Ready:** branch `nota` of https://gitlab.com/tehmazxelilov123/fdroiddata already contains
+`metadata/com.xelilovth.nota.yml` (commit pinned by full hash, as the template requires). Before opening:
+update `versionName`/`versionCode`/`commit` to the latest release, rebase the branch on upstream `master`,
+then open a merge request into `fdroid/fdroiddata` titled `New app: Nota` and fill in the template
+(reproducible builds: not enabled, because the F-Droid flavour differs from the GitHub APK; F-Droid signs).
 
 1. Fork https://gitlab.com/fdroid/fdroiddata
 2. Copy `docs/fdroid/com.xelilovth.nota.yml` to `metadata/com.xelilovth.nota.yml` in the fork.
