@@ -5,13 +5,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.filled.Add
@@ -23,12 +26,17 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -61,6 +70,7 @@ fun PlaylistsScreen(
     val hiddenAutoGroupIds by viewModel.hiddenAutoGroupIds.collectAsStateWithLifecycle()
     val favoriteTracks by viewModel.favoriteTracks.collectAsStateWithLifecycle()
     val mostPlayedTracks by viewModel.mostPlayedTracks.collectAsStateWithLifecycle()
+    val importLinkState by viewModel.importLinkState.collectAsStateWithLifecycle()
     val groups = remember(tracks, hiddenAutoGroupIds) { groupTracksIntoPlaylists(tracks).filterNot { it.id in hiddenAutoGroupIds } }
     val userPlaylists = customPlaylists.filter { it.type == PlaylistCollectionType.PLAYLIST }
     val userCollections = customPlaylists.filter { it.type != PlaylistCollectionType.PLAYLIST }
@@ -68,6 +78,7 @@ fun PlaylistsScreen(
 
     var showCreateMenu by remember { mutableStateOf(false) }
     var showCreateDialog by remember { mutableStateOf(false) }
+    var showImportLinkDialog by remember { mutableStateOf(false) }
     var createType by remember { mutableStateOf(PlaylistCollectionType.PLAYLIST) }
     var renameTarget by remember { mutableStateOf<CustomPlaylist?>(null) }
     var deleteTarget by remember { mutableStateOf<CustomPlaylist?>(null) }
@@ -105,6 +116,64 @@ fun PlaylistsScreen(
                 }
                 IconButton(onClick = { showCreateMenu = true }) {
                     Icon(Icons.Filled.Add, contentDescription = "Create playlist or album")
+                }
+            }
+        }
+
+        item(key = "create_import_actions") {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = AppDimens.ElementSpacing),
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
+            ) {
+                GlassSurface(
+                    modifier = Modifier.weight(1f),
+                    shape = CircleShape,
+                    subtle = false,
+                    onClick = {
+                        createType = PlaylistCollectionType.PLAYLIST
+                        showCreateDialog = true
+                    },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = AppDimens.CardPadding, vertical = AppDimens.RowVerticalPadding),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Filled.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(AppDimens.IconSizeSmall),
+                        )
+                        Spacer(modifier = Modifier.width(AppDimens.ElementSpacing))
+                        Text("Create", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+                GlassSurface(
+                    modifier = Modifier.weight(1f),
+                    shape = CircleShape,
+                    subtle = false,
+                    onClick = {
+                        viewModel.clearImportError()
+                        showImportLinkDialog = true
+                    },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = AppDimens.CardPadding, vertical = AppDimens.RowVerticalPadding),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Outlined.Link,
+                            contentDescription = null,
+                            modifier = Modifier.size(AppDimens.IconSizeSmall),
+                        )
+                        Spacer(modifier = Modifier.width(AppDimens.ElementSpacing))
+                        Text("Import link", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
         }
@@ -286,6 +355,111 @@ fun PlaylistsScreen(
             },
         )
     }
+
+    if (showImportLinkDialog) {
+        ImportPlaylistLinkDialog(
+            state = importLinkState,
+            onDismiss = {
+                if (!importLinkState.isImporting) {
+                    viewModel.clearImportError()
+                    showImportLinkDialog = false
+                }
+            },
+            onImport = { url ->
+                viewModel.importPlaylistFromUrl(url) { created ->
+                    showImportLinkDialog = false
+                    onOpenPlaylist(created.id)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ImportPlaylistLinkDialog(
+    state: ImportPlaylistUiState,
+    onDismiss: () -> Unit,
+    onImport: (String) -> Unit,
+) {
+    var linkUrl by remember { mutableStateOf("") }
+    Dialog(onDismissRequest = onDismiss) {
+        GlassSurface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            elevated = true,
+            blurBackdrop = true,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(AppDimens.ScreenPadding),
+                verticalArrangement = Arrangement.spacedBy(AppDimens.SectionSpacing),
+            ) {
+                Text("Import playlist from link", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Paste a YouTube, YouTube Music, or public Spotify playlist URL.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                GlassSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CircleShape,
+                    subtle = false,
+                ) {
+                    TextField(
+                        value = linkUrl,
+                        onValueChange = { linkUrl = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !state.isImporting,
+                        placeholder = { Text("https://youtube.com/playlist?list=... or Spotify link") },
+                        singleLine = true,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            disabledContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            disabledIndicatorColor = Color.Transparent,
+                        ),
+                    )
+                }
+                state.errorMessage?.let { message ->
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        enabled = !state.isImporting,
+                    ) {
+                        Text("Cancel")
+                    }
+                    Button(
+                        onClick = { onImport(linkUrl) },
+                        enabled = linkUrl.isNotBlank() && !state.isImporting,
+                    ) {
+                        if (state.isImporting) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(AppDimens.IconSizeSmall),
+                                strokeWidth = AppDimens.BorderWidth,
+                            )
+                            Spacer(modifier = Modifier.width(AppDimens.ElementSpacing))
+                            Text("Importing...")
+                        } else {
+                            Text("Import")
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -358,6 +532,7 @@ private fun CustomPlaylistRow(
                 trackId = coverTrack?.id,
                 trackUri = coverTrack?.uri,
                 modifier = Modifier.size(AppDimens.ArtworkSmallSize),
+                artworkUrl = coverTrack?.artworkUrl,
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(

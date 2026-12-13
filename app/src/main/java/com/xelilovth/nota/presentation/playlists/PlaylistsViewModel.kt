@@ -7,6 +7,7 @@ import com.xelilovth.nota.domain.model.PlaylistCollectionType
 import com.xelilovth.nota.domain.model.PlaybackState
 import com.xelilovth.nota.domain.model.Track
 import com.xelilovth.nota.domain.repository.CustomPlaylistRepository
+import com.xelilovth.nota.domain.repository.OnlineMusicRepository
 import com.xelilovth.nota.domain.repository.PlaybackRepository
 import com.xelilovth.nota.domain.repository.SettingsRepository
 import com.xelilovth.nota.domain.usecase.ObserveTracksUseCase
@@ -14,11 +15,20 @@ import com.xelilovth.nota.domain.usecase.PlayTrackUseCase
 import com.xelilovth.nota.domain.usecase.ToggleShuffleUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+data class ImportPlaylistUiState(
+    val isImporting: Boolean = false,
+    val errorMessage: String? = null,
+)
 
 @HiltViewModel
 class PlaylistsViewModel @Inject constructor(
@@ -28,11 +38,26 @@ class PlaylistsViewModel @Inject constructor(
     private val playTrack: PlayTrackUseCase,
     private val toggleShuffle: ToggleShuffleUseCase,
     private val settingsRepository: SettingsRepository,
+    private val onlineMusicRepository: OnlineMusicRepository,
 ) : ViewModel() {
     val customPlaylists: StateFlow<List<CustomPlaylist>> = customPlaylistRepository.playlists
     val hiddenAutoGroupIds: StateFlow<Set<String>> = customPlaylistRepository.hiddenAutoGroupIds
-    val tracks: StateFlow<List<Track>> = observeTracks()
+    private val libraryTracks: StateFlow<List<Track>> = observeTracks()
+    val tracks: StateFlow<List<Track>> = combine(
+        libraryTracks,
+        onlineMusicRepository.offlineTracks,
+        onlineMusicRepository.cachedOnlineTracks,
+    ) { localTracks, offlineTracks, cachedOnline ->
+        val merged = LinkedHashMap<Long, Track>()
+        cachedOnline.forEach { merged[it.id] = it }
+        offlineTracks.forEach { merged[it.id] = it }
+        localTracks.forEach { merged[it.id] = it }
+        merged.values.toList()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val playbackState: StateFlow<PlaybackState> = playbackRepository.playbackState
+
+    private val _importLinkState = MutableStateFlow(ImportPlaylistUiState())
+    val importLinkState: StateFlow<ImportPlaylistUiState> = _importLinkState.asStateFlow()
     val favoriteTracks: StateFlow<List<Track>> = combine(tracks, settingsRepository.favoriteTrackIds) { libraryTracks, favIds ->
         libraryTracks.filter { it.id in favIds }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -64,6 +89,40 @@ class PlaylistsViewModel @Inject constructor(
         customPlaylistRepository.renamePlaylist(playlistId, newName)
 
     fun deletePlaylist(playlistId: String) = customPlaylistRepository.deletePlaylist(playlistId)
+
+    fun importPlaylistFromUrl(url: String, onImported: (CustomPlaylist) -> Unit) {
+        if (_importLinkState.value.isImporting) return
+        viewModelScope.launch {
+            _importLinkState.value = ImportPlaylistUiState(isImporting = true, errorMessage = null)
+            try {
+                val result = onlineMusicRepository.importPlaylistFromUrl(url)
+                result.fold(
+                    onSuccess = { imported ->
+                        val created = customPlaylistRepository.createCollection(
+                            name = imported.name,
+                            type = PlaylistCollectionType.PLAYLIST,
+                            trackIds = imported.tracks.map(Track::id),
+                        )
+                        _importLinkState.value = ImportPlaylistUiState()
+                        onImported(created)
+                    },
+                    onFailure = { error ->
+                        _importLinkState.value = ImportPlaylistUiState(
+                            isImporting = false,
+                            errorMessage = error.message ?: "Failed to import playlist.",
+                        )
+                    },
+                )
+            } catch (cancelled: CancellationException) {
+                _importLinkState.value = ImportPlaylistUiState()
+                throw cancelled
+            }
+        }
+    }
+
+    fun clearImportError() {
+        _importLinkState.value = _importLinkState.value.copy(errorMessage = null)
+    }
 
     fun addTrackToPlaylist(playlistId: String, trackId: Long) =
         customPlaylistRepository.addTrack(playlistId, trackId)

@@ -35,4 +35,35 @@ class OnlineMusicRepositoryImplTest {
         assertTrue(id1 < 0L)
         assertTrue(id3 < 0L)
     }
+
+    @Test
+    fun parsePlaylistLinkSupportsYouTubeYouTubeMusicAndSpotifyUrls() {
+        assertEquals(
+            OnlineMusicRepositoryImpl.ParsedPlaylistLink.Spotify("37i9dQZF1DXcBWIGoYBM5M"),
+            OnlineMusicRepositoryImpl.parsePlaylistLink("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc"),
+        )
+        assertEquals(
+            OnlineMusicRepositoryImpl.ParsedPlaylistLink.Spotify("37i9dQZF1DXcBWIGoYBM5M"),
+            OnlineMusicRepositoryImpl.parsePlaylistLink("https://open.spotify.com/intl-tr/playlist/37i9dQZF1DXcBWIGoYBM5M"),
+        )
+        assertEquals(
+            OnlineMusicRepositoryImpl.ParsedPlaylistLink.Spotify("37i9dQZF1DXcBWIGoYBM5M"),
+            OnlineMusicRepositoryImpl.parsePlaylistLink("spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"),
+        )
+        assertEquals(
+            OnlineMusicRepositoryImpl.ParsedPlaylistLink.YouTube("PL123456"),
+            OnlineMusicRepositoryImpl.parsePlaylistLink("https://www.youtube.com/playlist?list=PL123456"),
+        )
+        assertEquals(
+            OnlineMusicRepositoryImpl.ParsedPlaylistLink.YouTube("PLmusic99"),
+            OnlineMusicRepositoryImpl.parsePlaylistLink("https://music.youtube.com/playlist?list=PLmusic99&si=xyz"),
+        )
+        assertEquals(
+            OnlineMusicRepositoryImpl.ParsedPlaylistLink.YouTube("PLmix42"),
+            OnlineMusicRepositoryImpl.parsePlaylistLink("https://youtu.be/dQw4w9WgXcQ?list=PLmix42"),
+        )
+        assertNull(OnlineMusicRepositoryImpl.parsePlaylistLink("https://example.com/playlist?list=123"))
+        assertNull(OnlineMusicRepositoryImpl.parsePlaylistLink("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+        assertNull(OnlineMusicRepositoryImpl.parsePlaylistLink("   "))
+    }
 }

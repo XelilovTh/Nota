@@ -11,12 +11,15 @@ import com.xelilovth.nota.data.media.StreamCacheHolder
 import com.xelilovth.nota.di.IoDispatcher
 import com.xelilovth.nota.domain.model.OfflineStorageLocation
 import com.xelilovth.nota.domain.model.Track
+import com.xelilovth.nota.domain.repository.ImportedPlaylist
 import com.xelilovth.nota.domain.repository.OnlineMusicRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
+import java.net.URLEncoder
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -34,6 +37,7 @@ import org.json.JSONObject
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.StreamInfo
@@ -86,6 +90,26 @@ class OnlineMusicRepositoryImpl @Inject constructor(
             tracks.forEach(::cacheOnlineTrackInternal)
             persistOnlineMeta()
             Result.success(tracks)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
+
+    override suspend fun importPlaylistFromUrl(rawUrl: String): Result<ImportedPlaylist> = withContext(ioDispatcher) {
+        try {
+            val target = parsePlaylistLink(rawUrl)
+                ?: return@withContext Result.failure(
+                    IllegalArgumentException("Paste a YouTube, YouTube Music, or public Spotify playlist link."),
+                )
+            val imported = when (target) {
+                is ParsedPlaylistLink.Spotify -> importSpotifyPlaylist(target.playlistId)
+                is ParsedPlaylistLink.YouTube -> importYouTubePlaylist(target.listId)
+            }
+            imported.tracks.forEach(::cacheOnlineTrackInternal)
+            persistOnlineMeta()
+            Result.success(imported)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -515,18 +539,197 @@ class OnlineMusicRepositoryImpl @Inject constructor(
         )
     }
 
+    private fun importSpotifyPlaylist(playlistId: String): ImportedPlaylist {
+        val encoded = URLEncoder.encode(playlistId, Charsets.UTF_8.name())
+        val html = requestText(
+            url = "https://open.spotify.com/embed/playlist/$encoded",
+            accept = "text/html,application/xhtml+xml",
+            userAgent = "Mozilla/5.0",
+            timeoutMs = 15_000,
+        ) ?: throw IOException("Could not reach Spotify (check your connection).")
+
+        val nextDataMatch = SPOTIFY_NEXT_DATA_REGEX.find(html)
+            ?: throw IllegalStateException("Could not read Spotify playlist (make sure it is public).")
+        val root = runCatching { JSONObject(nextDataMatch.groupValues[1]) }.getOrNull()
+            ?: throw IllegalStateException("Could not parse Spotify playlist data.")
+        val entity = root.optJSONObject("props")
+            ?.optJSONObject("pageProps")
+            ?.optJSONObject("state")
+            ?.optJSONObject("data")
+            ?.optJSONObject("entity")
+        val trackList = entity?.optJSONArray("trackList")
+        if (trackList == null || trackList.length() == 0) {
+            throw IllegalStateException("Could not read Spotify playlist (make sure it is public).")
+        }
+
+        val name = entity.optString("name").trim().ifBlank { "Spotify playlist" }
+        val fallbackArt = entity.optJSONObject("coverArt")
+            ?.optJSONArray("sources")
+            ?.optJSONObject(0)
+            ?.optString("url")
+            ?.takeIf { it.isNotBlank() }
+
+        val seen = HashSet<String>()
+        val tracks = buildList {
+            for (i in 0 until trackList.length()) {
+                val item = trackList.optJSONObject(i) ?: continue
+                val title = item.optString("title").trim()
+                if (title.isBlank()) continue
+                val artist = item.optString("subtitle")
+                    .replace('\u00A0', ' ')
+                    .trim()
+                    .ifBlank { "Unknown artist" }
+                val onlineId = chartOnlineId(artist, title)
+                if (!seen.add(onlineId)) continue
+                val artworkUrl = item.optJSONArray("images")
+                    ?.optJSONObject(0)
+                    ?.optString("url")
+                    ?.takeIf { it.isNotBlank() }
+                    ?: fallbackArt
+                add(
+                    Track(
+                        id = stableOnlineTrackId(onlineId),
+                        uri = "$ONLINE_URI_PREFIX$onlineId",
+                        title = title,
+                        artist = artist,
+                        album = name,
+                        durationMs = item.optLong("duration", 0L).coerceAtLeast(0L),
+                        folder = "Online",
+                        isOnline = true,
+                        onlineId = onlineId,
+                        artworkUrl = artworkUrl,
+                    ),
+                )
+            }
+        }
+        if (tracks.isEmpty()) {
+            throw IllegalStateException("No playable tracks found in that Spotify playlist.")
+        }
+        return ImportedPlaylist(name = name, tracks = tracks)
+    }
+
+    private fun importYouTubePlaylist(listId: String): ImportedPlaylist {
+        val newPipeResult = runCatching { importYouTubePlaylistViaNewPipe(listId) }
+            .onFailure { if (it is CancellationException) throw it }
+            .getOrNull()
+            ?.takeIf { it.tracks.isNotEmpty() }
+        if (newPipeResult != null) return newPipeResult
+
+        return importYouTubePlaylistViaPiped(listId)
+            ?: throw IllegalStateException("No playable tracks found in that YouTube playlist.")
+    }
+
+    private fun importYouTubePlaylistViaNewPipe(listId: String): ImportedPlaylist {
+        ensureNewPipeInitialized()
+        val encoded = URLEncoder.encode(listId, Charsets.UTF_8.name())
+        val playlistUrl = "https://www.youtube.com/playlist?list=$encoded"
+        val info = PlaylistInfo.getInfo(ServiceList.YouTube, playlistUrl)
+        val name = info.name.orEmpty().trim().ifBlank { "YouTube playlist" }
+
+        val collected = ArrayList<StreamInfoItem>()
+        collected.addAll(info.relatedItems.filterIsInstance<StreamInfoItem>())
+        var nextPage = info.nextPage
+        var pageCount = 0
+        while (nextPage != null && collected.size < MAX_IMPORTED_PLAYLIST_TRACKS && pageCount < MAX_PLAYLIST_PAGES) {
+            val more = runCatching { PlaylistInfo.getMoreItems(ServiceList.YouTube, playlistUrl, nextPage) }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrNull() ?: break
+            val items = more.items.filterIsInstance<StreamInfoItem>()
+            if (items.isEmpty()) break
+            collected.addAll(items)
+            nextPage = more.nextPage
+            pageCount++
+        }
+
+        val seen = HashSet<String>()
+        val tracks = collected.mapNotNull { item ->
+            val videoId = extractVideoIdFromUrl(item.url) ?: return@mapNotNull null
+            val title = item.name.orEmpty().trim()
+            if (title.isBlank() || title == "[Deleted video]" || title == "[Private video]") return@mapNotNull null
+            if (!seen.add(videoId)) return@mapNotNull null
+            val artist = item.uploaderName.orEmpty()
+                .replace(TOPIC_SUFFIX_REGEX, "")
+                .trim()
+                .ifBlank { "YouTube" }
+            val thumbUrl = item.thumbnails.maxByOrNull { it.width * it.height }?.url
+                ?: "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
+            Track(
+                id = stableOnlineTrackId(videoId),
+                uri = "$ONLINE_URI_PREFIX$videoId",
+                title = title,
+                artist = artist,
+                album = name,
+                durationMs = if (item.duration > 0L) item.duration * 1_000L else 0L,
+                folder = "Online",
+                isOnline = true,
+                onlineId = videoId,
+                artworkUrl = thumbUrl,
+            )
+        }.take(MAX_IMPORTED_PLAYLIST_TRACKS)
+
+        return ImportedPlaylist(name = name, tracks = tracks)
+    }
+
+    private fun importYouTubePlaylistViaPiped(listId: String): ImportedPlaylist? {
+        val encoded = Uri.encode(listId)
+        for (baseUrl in PIPED_INSTANCES) {
+            val json = runCatching { requestJson("$baseUrl/playlists/$encoded") }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrNull() ?: continue
+            val name = json.optString("name").trim().ifBlank { "YouTube playlist" }
+            val related = json.optJSONArray("relatedStreams") ?: continue
+            val seen = HashSet<String>()
+            val tracks = (0 until related.length()).mapNotNull { index ->
+                val obj = related.optJSONObject(index) ?: return@mapNotNull null
+                val videoId = extractVideoIdFromUrl(obj.optString("url")) ?: return@mapNotNull null
+                val title = obj.optString("title").trim()
+                if (title.isBlank() || title == "[Deleted video]" || title == "[Private video]") return@mapNotNull null
+                if (!seen.add(videoId)) return@mapNotNull null
+                val artist = obj.optString("uploaderName")
+                    .replace(TOPIC_SUFFIX_REGEX, "")
+                    .trim()
+                    .ifBlank { "YouTube" }
+                val durationSec = obj.optLong("duration", 0L)
+                Track(
+                    id = stableOnlineTrackId(videoId),
+                    uri = "$ONLINE_URI_PREFIX$videoId",
+                    title = title,
+                    artist = artist,
+                    album = name,
+                    durationMs = if (durationSec > 0L) durationSec * 1_000L else 0L,
+                    folder = "Online",
+                    isOnline = true,
+                    onlineId = videoId,
+                    artworkUrl = obj.optString("thumbnail").takeIf { it.isNotBlank() }
+                        ?: "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
+                )
+            }.take(MAX_IMPORTED_PLAYLIST_TRACKS)
+            if (tracks.isNotEmpty()) return ImportedPlaylist(name = name, tracks = tracks)
+        }
+        return null
+    }
+
     private fun requestJson(url: String): JSONObject? {
+        val body = requestText(url, accept = "application/json") ?: return null
+        return runCatching { JSONObject(body) }.getOrNull()
+    }
+
+    private fun requestText(
+        url: String,
+        accept: String,
+        userAgent: String = DOWNLOAD_USER_AGENT,
+        timeoutMs: Int = 10_000,
+    ): String? {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
-            connectTimeout = 8_000
-            readTimeout = 10_000
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", DOWNLOAD_USER_AGENT)
+            connectTimeout = timeoutMs
+            readTimeout = timeoutMs
+            setRequestProperty("Accept", accept)
+            setRequestProperty("User-Agent", userAgent)
         }
         return try {
             if (connection.responseCode !in 200..299) return null
-            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            runCatching { JSONObject(body) }.getOrNull()
+            connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
         } finally {
             connection.disconnect()
         }
@@ -551,7 +754,9 @@ class OnlineMusicRepositoryImpl @Inject constructor(
         private const val PUBLIC_FOLDER_NAME = "Nota"
         private const val STREAM_URL_TTL_MS = 2 * 60 * 60 * 1_000L
         private const val MAX_SEARCH_RESULTS = 25
-        private const val MAX_ONLINE_META_ENTRIES = 100
+        private const val MAX_ONLINE_META_ENTRIES = 2000
+        private const val MAX_IMPORTED_PLAYLIST_TRACKS = 250
+        private const val MAX_PLAYLIST_PAGES = 4
         private const val COPY_BUFFER_SIZE = 64 * 1024
         private const val DOWNLOAD_USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
@@ -561,6 +766,46 @@ class OnlineMusicRepositoryImpl @Inject constructor(
             "https://api.piped.private.coffee",
         )
         private val NewPipeLock = Any()
+
+        private val SPOTIFY_PLAYLIST_REGEX = Regex(
+            """open\.spotify\.com/(?:intl-[a-z-]+/)?playlist/([A-Za-z0-9]+)|spotify:playlist:([A-Za-z0-9]+)""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val SPOTIFY_NEXT_DATA_REGEX = Regex(
+            """<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)</script>""",
+        )
+        private val TOPIC_SUFFIX_REGEX = Regex("""\s*-\s*Topic$""", RegexOption.IGNORE_CASE)
+
+        sealed interface ParsedPlaylistLink {
+            data class Spotify(val playlistId: String) : ParsedPlaylistLink
+            data class YouTube(val listId: String) : ParsedPlaylistLink
+        }
+
+        fun parsePlaylistLink(rawUrl: String): ParsedPlaylistLink? {
+            val trimmed = rawUrl.trim()
+            if (trimmed.isBlank()) return null
+            SPOTIFY_PLAYLIST_REGEX.find(trimmed)?.let { match ->
+                val id = match.groupValues[1].ifEmpty { match.groupValues[2] }
+                if (id.isNotBlank()) return ParsedPlaylistLink.Spotify(id)
+            }
+            val uri = runCatching { URI(trimmed) }.getOrNull() ?: return null
+            val host = uri.host?.lowercase() ?: return null
+            val isYouTubeHost = host == "youtube.com" ||
+                host.endsWith(".youtube.com") ||
+                host == "youtu.be"
+            if (!isYouTubeHost) return null
+            val listId = uri.rawQuery
+                ?.split('&')
+                ?.firstNotNullOfOrNull { pair ->
+                    val eq = pair.indexOf('=')
+                    if (eq <= 0) null
+                    else if (pair.substring(0, eq) == "list") pair.substring(eq + 1)
+                    else null
+                }
+                ?.takeIf { it.isNotBlank() }
+                ?: return null
+            return ParsedPlaylistLink.YouTube(listId)
+        }
 
         @Volatile
         private var newPipeInitialized = false

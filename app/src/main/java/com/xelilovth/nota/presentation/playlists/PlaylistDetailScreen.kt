@@ -207,6 +207,7 @@ fun PlaylistDetailScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     shape = CircleShape,
                                     iconPadding = AppDimens.ScreenPadding,
+                                    artworkUrl = coverTrack?.artworkUrl,
                                 )
                             }
                             Row(
