@@ -745,6 +745,11 @@ class OnlineMusicRepositoryImpl @Inject constructor(
         }
     }
 
+    sealed interface ParsedPlaylistLink {
+        data class Spotify(val playlistId: String) : ParsedPlaylistLink
+        data class YouTube(val listId: String) : ParsedPlaylistLink
+    }
+
     companion object {
         const val ONLINE_URI_PREFIX = "nota://online/"
         private const val OFFLINE_DIR_NAME = "offline_tracks"
@@ -775,11 +780,6 @@ class OnlineMusicRepositoryImpl @Inject constructor(
             """<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)</script>""",
         )
         private val TOPIC_SUFFIX_REGEX = Regex("""\s*-\s*Topic$""", RegexOption.IGNORE_CASE)
-
-        sealed interface ParsedPlaylistLink {
-            data class Spotify(val playlistId: String) : ParsedPlaylistLink
-            data class YouTube(val listId: String) : ParsedPlaylistLink
-        }
 
         fun parsePlaylistLink(rawUrl: String): ParsedPlaylistLink? {
             val trimmed = rawUrl.trim()
