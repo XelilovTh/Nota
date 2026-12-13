@@ -207,8 +207,15 @@ class LyricsRepositoryImpl @Inject constructor(
                 ?: return@withContext null
 
             val base64Audio = Base64.encodeToString(audioBytes, Base64.NO_WRAP)
-            val prompt = "Listen carefully to this audio track and transcribe every sung word accurately in Enhanced LRC format: [mm:ss.xx] <mm:ss.xx>word1 <mm:ss.xx>word2 ... Give each line a [mm:ss.xx] start timestamp and each word inside the line its own <mm:ss.xx> timestamp matching when that word is sung. Output ONLY valid Enhanced LRC lines without markdown code blocks or explanations. If the track is purely instrumental, output exactly [INSTRUMENTAL]."
+            val prompt = "Transcribe the sung lyrics of \"${track.title}\" by ${track.artist} into line-by-line Enhanced LRC."
             val requestBody = JSONObject().apply {
+                put(
+                    "system_instruction",
+                    JSONObject().put(
+                        "parts",
+                        JSONArray().put(JSONObject().put("text", GEMINI_SYSTEM_INSTRUCTION)),
+                    ),
+                )
                 put(
                     "contents",
                     JSONArray().put(
@@ -236,6 +243,10 @@ class LyricsRepositoryImpl @Inject constructor(
                         },
                     ),
                 )
+                put(
+                    "generationConfig",
+                    JSONObject().put("temperature", 0.1),
+                )
             }
 
             val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${Uri.encode(trimmedKey)}"
@@ -258,10 +269,10 @@ class LyricsRepositoryImpl @Inject constructor(
                 ?.takeIf { it.isNotBlank() }
                 ?: return@withContext null
 
-            val cleaned = stripMarkdownFences(rawText).trim()
+            val cleaned = normalizeLrcOutput(rawText)
             if (cleaned.isBlank()) return@withContext null
 
-            val parsed = if (cleaned.equals("[INSTRUMENTAL]", ignoreCase = true)) {
+            val parsed = if (cleaned.equals("[INSTRUMENTAL]", ignoreCase = true) || cleaned.equals("INSTRUMENTAL", ignoreCase = true)) {
                 TrackLyrics(
                     lines = emptyList(),
                     source = LyricsSource.GEMINI,
@@ -1157,5 +1168,65 @@ class LyricsRepositoryImpl @Inject constructor(
         const val TRANSLATION_SINGLE_LINE_DELAY_MS = 120L
         val LINGVA_INSTANCES = listOf("https://lingva.ml", "https://lingva.lunar.icu")
         const val USER_AGENT = "Nota/0.3.0 (https://github.com/XelilovTh/Nota)"
+
+        val LRC_LINE_TS_REGEX = Regex("""\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]""")
+        val INLINE_LRC_SPLIT_REGEX = Regex("""([^\n])\s*(\[\d{1,2}:\d{2}(?:\.\d{1,3})?\])""")
+        val SENTENCE_SPLIT_REGEX = Regex("""(?<=[.!?;,])\s+""")
+
+        val GEMINI_SYSTEM_INSTRUCTION = """
+            You are an audio lyric transcriber. Output ONLY synchronized lyrics in Enhanced LRC format.
+            Rules:
+            - Output one short sung phrase per line (roughly 4 to 10 words, breaking at natural musical or breath pauses).
+            - Format each line as: [mm:ss.xx]<mm:ss.xx>word <mm:ss.xx>word ...
+            - NEVER return a prose paragraph or join multiple phrases onto one line.
+            - If word-level timing is uncertain, output standard line-by-line LRC instead: [mm:ss.xx]phrase
+            - No commentary, no headers, no code fences, no translations.
+            - If the audio has no sung vocals, output exactly: [INSTRUMENTAL]
+            Example:
+            [00:12.40]<00:12.40>Walking <00:12.85>down <00:13.10>the <00:13.35>quiet <00:13.80>street
+            [00:15.20]<00:15.20>City <00:15.65>lights <00:16.05>beneath <00:16.50>my <00:16.90>feet
+        """.trimIndent()
+
+        fun normalizeLrcOutput(raw: String): String {
+            val cleaned = raw
+                .replace("\r\n", "\n")
+                .replace('\r', '\n')
+                .replace(Regex("""```[a-zA-Z]*\n?"""), "")
+                .replace("```", "")
+                .trim()
+            if (cleaned.isEmpty() || cleaned.equals("INSTRUMENTAL", ignoreCase = true) || cleaned.equals("[INSTRUMENTAL]", ignoreCase = true)) {
+                return cleaned
+            }
+            if (LRC_LINE_TS_REGEX.containsMatchIn(cleaned)) {
+                val split = INLINE_LRC_SPLIT_REGEX.replace(cleaned, "$1\n$2")
+                val rawLines = split.lineSequence()
+                    .map { it.trim() }
+                    .filter { LRC_LINE_TS_REGEX.containsMatchIn(it) && it.startsWith("[") }
+                    .toList()
+                if (rawLines.isNotEmpty()) {
+                    return rawLines.joinToString("\n")
+                }
+            }
+            val out = ArrayList<String>()
+            for (para in cleaned.split('\n')) {
+                val p = para.trim()
+                if (p.isEmpty()) continue
+                if (p.length <= 70) {
+                    out.add(p)
+                    continue
+                }
+                for (seg in p.split(SENTENCE_SPLIT_REGEX)) {
+                    val s = seg.trim()
+                    if (s.isEmpty()) continue
+                    val words = s.split(Regex("""\s+"""))
+                    if (words.size <= 10 && s.length <= 70) {
+                        out.add(s)
+                        continue
+                    }
+                    words.chunked(8).forEach { chunk -> out.add(chunk.joinToString(" ")) }
+                }
+            }
+            return out.joinToString("\n")
+        }
     }
 }

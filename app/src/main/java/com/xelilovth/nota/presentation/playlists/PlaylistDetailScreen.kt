@@ -1,5 +1,8 @@
 package com.xelilovth.nota.presentation.playlists
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.BorderStroke
@@ -24,6 +27,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material3.Button
@@ -40,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -117,6 +122,21 @@ fun PlaylistDetailScreen(
             autoPlaylist != null -> autoPlaylist.tracks
             else -> emptyList()
         }
+    }
+    val context = LocalContext.current
+    val exportM3uLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("audio/x-mpegurl"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val m3u = viewModel.buildM3u8Content(playlistTracks)
+        val ok = runCatching {
+            context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(m3u) }
+        }.isSuccess
+        Toast.makeText(
+            context,
+            if (ok) "Exported playlist" else "Failed to export playlist",
+            Toast.LENGTH_SHORT,
+        ).show()
     }
 
     var showAddSongsSheet by remember { mutableStateOf(false) }
@@ -229,6 +249,16 @@ fun PlaylistDetailScreen(
                                     ) {
                                         Icon(Icons.Filled.Shuffle, null, modifier = Modifier.size(AppDimens.IconSizeSmall))
                                         Text(" Shuffle")
+                                    }
+                                }
+                                if (playlistTracks.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = {
+                                            val safeName = playlistTitle.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "playlist" }
+                                            exportM3uLauncher.launch("$safeName.m3u8")
+                                        },
+                                    ) {
+                                        Icon(Icons.Outlined.Download, contentDescription = "Export .m3u8")
                                     }
                                 }
                             }

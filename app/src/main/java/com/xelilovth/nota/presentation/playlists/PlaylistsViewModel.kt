@@ -1,5 +1,6 @@
 package com.xelilovth.nota.presentation.playlists
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import com.xelilovth.nota.domain.model.CustomPlaylist
 import com.xelilovth.nota.domain.model.AutoPlaylist
@@ -122,6 +123,54 @@ class PlaylistsViewModel @Inject constructor(
 
     fun clearImportError() {
         _importLinkState.value = _importLinkState.value.copy(errorMessage = null)
+    }
+
+    fun importM3uPlaylist(name: String, content: String): CustomPlaylist? {
+        val known = tracks.value
+        if (known.isEmpty()) return null
+        val byUri = known.associateBy { it.uri }
+        val byFileName = known.associateBy { track ->
+            val seg = Uri.parse(track.uri).lastPathSegment.orEmpty()
+            seg.substringAfterLast('/').substringAfterLast('\\').lowercase()
+        }
+
+        val matchedIds = ArrayList<Long>()
+        var pendingExtInf: String? = null
+        content.lineSequence().forEach { rawLine ->
+            val line = rawLine.trim()
+            if (line.isEmpty()) return@forEach
+            if (line.startsWith("#")) {
+                if (line.startsWith("#EXTINF:", ignoreCase = true)) {
+                    pendingExtInf = line.substringAfter(',', "").trim()
+                }
+                return@forEach
+            }
+            val fileName = line.substringAfterLast('/').substringAfterLast('\\').lowercase()
+            val direct = byUri[line] ?: byFileName[fileName]
+            val resolved = direct ?: pendingExtInf?.let { ext ->
+                val titlePart = ext.substringAfter(" - ", ext).trim()
+                known.firstOrNull { it.title.equals(titlePart, ignoreCase = true) }
+            }
+            pendingExtInf = null
+            if (resolved != null && resolved.id !in matchedIds) {
+                matchedIds.add(resolved.id)
+            }
+        }
+        if (matchedIds.isEmpty()) return null
+        return customPlaylistRepository.createCollection(
+            name = name.ifBlank { "Imported playlist" },
+            type = PlaylistCollectionType.PLAYLIST,
+            trackIds = matchedIds,
+        )
+    }
+
+    fun buildM3u8Content(playlistTracks: List<Track>): String = buildString {
+        appendLine("#EXTM3U")
+        playlistTracks.forEach { track ->
+            val sec = (track.durationMs / 1_000L).coerceAtLeast(0L)
+            appendLine("#EXTINF:$sec,${track.artist} - ${track.title}")
+            appendLine(track.uri)
+        }
     }
 
     fun addTrackToPlaylist(playlistId: String, trackId: Long) =

@@ -1,7 +1,13 @@
 package com.xelilovth.nota.presentation.player
 
 import android.app.Activity
+import android.view.TextureView
 import android.widget.Toast
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,7 +54,9 @@ import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.GraphicEq
@@ -109,6 +117,7 @@ import com.xelilovth.nota.domain.model.PlaybackState
 import com.xelilovth.nota.domain.model.RepeatMode
 import com.xelilovth.nota.domain.model.Track
 import com.xelilovth.nota.presentation.playlists.AddToPlaylistSheet
+import com.xelilovth.nota.presentation.playlists.PlaylistNameDialog
 import com.xelilovth.nota.ui.components.AudioWaveformVisualizer
 import com.xelilovth.nota.ui.components.GlassBottomSheet
 import com.xelilovth.nota.ui.components.GlassDropdownMenu
@@ -202,7 +211,19 @@ fun NowPlayingScreen(
         }
     }
     var showQueueSheet by remember { mutableStateOf(false) }
+    var showSaveQueueDialog by remember { mutableStateOf(false) }
     var showAddToPlaylist by remember { mutableStateOf(false) }
+    var lyricsFocusMode by remember { mutableStateOf(false) }
+    var videoEnabled by remember { mutableStateOf(false) }
+    var musicVideoUrl by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(state.track?.id, videoEnabled) {
+        val current = state.track
+        musicVideoUrl = if (videoEnabled && current != null) {
+            viewModel.resolveMusicVideoUrl(current)
+        } else {
+            null
+        }
+    }
     var showTrackMenu by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showDownloadDialog by remember { mutableStateOf(false) }
@@ -230,6 +251,14 @@ fun NowPlayingScreen(
     val playerHazeState = remember { HazeState() }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        if (videoEnabled && !musicVideoUrl.isNullOrBlank()) {
+            SilentMusicVideoBackground(
+                videoUrl = musicVideoUrl!!,
+                isPlaying = state.isPlaying,
+                positionMs = position,
+                modifier = Modifier.fillMaxSize().alpha(0.28f),
+            )
+        }
         Column(
             Modifier
                 .fillMaxSize()
@@ -283,6 +312,13 @@ fun NowPlayingScreen(
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             if (state.track != null) {
+                IconButton(onClick = { videoEnabled = !videoEnabled }) {
+                    Icon(
+                        imageVector = if (videoEnabled) Icons.Filled.Videocam else Icons.Outlined.Videocam,
+                        contentDescription = if (videoEnabled) "Hide background video" else "Show background video",
+                        tint = if (videoEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 val canSaveOffline = state.track.isOnline || state.track.onlineId != null
                 val isDownloaded = state.track.onlineId != null && state.track.onlineId in downloadedOnlineIds
                 val progress = downloadProgress[state.track.id]
@@ -500,7 +536,13 @@ fun NowPlayingScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(if (lyricsExpanded) 0.72f else 0.28f)
+                .weight(
+                    when {
+                        lyricsExpanded && lyricsFocusMode -> 0.92f
+                        lyricsExpanded -> 0.72f
+                        else -> 0.28f
+                    },
+                )
                 .pointerInput(lyricsExpanded, state.track?.id) {
                     if (!lyricsExpanded && state.track != null) {
                         var upwardDrag = 0f
@@ -552,7 +594,12 @@ fun NowPlayingScreen(
                         positionMs = position,
                         isPlaying = state.isPlaying,
                         translationLanguage = translationLanguage,
-                        onCollapse = { lyricsExpanded = false },
+                        focusMode = lyricsFocusMode,
+                        onToggleFocusMode = { lyricsFocusMode = !lyricsFocusMode },
+                        onCollapse = {
+                            lyricsFocusMode = false
+                            lyricsExpanded = false
+                        },
                         onSeekTo = viewModel::seek,
                         onAdjustOffset = { delta ->
                             state.track?.let { viewModel.adjustLyricsOffset(it.id, delta) }
@@ -706,12 +753,14 @@ fun NowPlayingScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(AppDimens.PlayerControlsBottomSpacing))
+        AnimatedVisibility(visible = !lyricsFocusMode) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Spacer(modifier = Modifier.height(AppDimens.PlayerControlsBottomSpacing))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
-        ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
+                ) {
             GlassSurface(
                 modifier = Modifier.weight(1f),
                 shape = CircleShape,
@@ -778,6 +827,8 @@ fun NowPlayingScreen(
                 }
             }
         }
+            }
+        }
 
         Spacer(modifier = Modifier.height(AppDimens.SectionSpacing))
         }
@@ -788,11 +839,23 @@ fun NowPlayingScreen(
                 onDismissRequest = { showQueueSheet = false },
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = AppDimens.ScreenPadding)) {
-                    Text(
-                        "Up Next",
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(bottom = AppDimens.ElementSpacing),
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = AppDimens.ElementSpacing),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Up Next",
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                        if (queueTracks.isNotEmpty()) {
+                            TextButton(onClick = { showSaveQueueDialog = true }) {
+                                Text("Save as playlist")
+                            }
+                        }
+                    }
                     LazyColumn(
                         contentPadding = PaddingValues(bottom = AppDimens.ScreenPadding),
                         verticalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
@@ -953,6 +1016,21 @@ fun NowPlayingScreen(
                 },
             )
         }
+    }
+
+    if (showSaveQueueDialog) {
+        PlaylistNameDialog(
+            title = "Save queue as playlist",
+            initialName = "",
+            confirmLabel = "Save",
+            onDismiss = { showSaveQueueDialog = false },
+            onConfirm = { name ->
+                if (viewModel.saveQueueAsPlaylist(name, queueTracks)) {
+                    Toast.makeText(context, "Saved playlist \"$name\"", Toast.LENGTH_SHORT).show()
+                }
+                showSaveQueueDialog = false
+            },
+        )
     }
 
     if (showAiProviderChooser) {
@@ -1328,4 +1406,53 @@ private fun touchOffsetToArcProgress(offset: Offset, width: Float, height: Float
         relative < ARC_SWEEP_ANGLE + 45f -> 1f
         else -> 0f
     }
+}
+
+@Composable
+private fun SilentMusicVideoBackground(
+    videoUrl: String,
+    isPlaying: Boolean,
+    positionMs: Long,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val player = remember(context) {
+        ExoPlayer.Builder(context).build().apply {
+            volume = 0f
+            repeatMode = Player.REPEAT_MODE_ONE
+        }
+    }
+
+    DisposableEffect(player) {
+        onDispose {
+            player.release()
+        }
+    }
+
+    LaunchedEffect(videoUrl) {
+        player.setMediaItem(MediaItem.fromUri(videoUrl))
+        player.prepare()
+        player.seekTo(positionMs.coerceAtLeast(0L))
+        player.playWhenReady = isPlaying
+    }
+
+    LaunchedEffect(isPlaying) {
+        player.playWhenReady = isPlaying
+    }
+
+    LaunchedEffect(positionMs) {
+        val drift = kotlin.math.abs(player.currentPosition - positionMs)
+        if (drift > 1_800L && player.duration > 0L && positionMs < player.duration) {
+            player.seekTo(positionMs)
+        }
+    }
+
+    AndroidView(
+        factory = { ctx ->
+            TextureView(ctx).also { tv ->
+                player.setVideoTextureView(tv)
+            }
+        },
+        modifier = modifier,
+    )
 }

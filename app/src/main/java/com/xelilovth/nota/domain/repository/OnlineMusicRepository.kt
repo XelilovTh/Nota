@@ -19,6 +19,7 @@ interface OnlineMusicRepository {
     suspend fun searchOnline(query: String): Result<List<Track>>
     suspend fun importPlaylistFromUrl(rawUrl: String): Result<ImportedPlaylist> =
         Result.failure(UnsupportedOperationException("Playlist import is not supported"))
+    suspend fun resolveMusicVideoUrl(title: String, artist: String, durationMs: Long = 0L): String? = null
     suspend fun resolveStreamUrl(onlineId: String): String?
     suspend fun downloadForOffline(track: Track, location: OfflineStorageLocation): Result<Track>
     suspend fun removeOfflineTrack(track: Track)

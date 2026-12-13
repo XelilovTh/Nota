@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import com.xelilovth.nota.domain.model.DeleteTrackResult
 import com.xelilovth.nota.domain.model.OfflineStorageLocation
 import com.xelilovth.nota.domain.model.PlaybackState
+import com.xelilovth.nota.domain.model.PlaylistCollectionType
 import com.xelilovth.nota.domain.model.Track
 import com.xelilovth.nota.domain.model.TrackLyrics
+import com.xelilovth.nota.domain.repository.CustomPlaylistRepository
 import com.xelilovth.nota.domain.repository.LibraryRepository
 import com.xelilovth.nota.domain.repository.OnlineMusicRepository
 import com.xelilovth.nota.domain.repository.PlaybackRepository
@@ -46,6 +48,7 @@ class PlayerViewModel @Inject constructor(
     private val toggleShuffleUseCase: ToggleShuffleUseCase,
     private val cycleRepeatModeUseCase: CycleRepeatModeUseCase,
     private val onlineMusicRepository: OnlineMusicRepository?,
+    private val customPlaylistRepository: CustomPlaylistRepository? = null,
 ) : ViewModel() {
     constructor(
         repository: PlaybackRepository,
@@ -72,7 +75,23 @@ class PlayerViewModel @Inject constructor(
         toggleShuffleUseCase,
         cycleRepeatModeUseCase,
         null,
+        null,
     )
+
+    fun saveQueueAsPlaylist(name: String, queue: List<Track>): Boolean {
+        val repo = customPlaylistRepository ?: return false
+        if (queue.isEmpty()) return false
+        queue.filter { it.isOnline }.forEach { onlineMusicRepository?.cacheOnlineTrack(it) }
+        repo.createCollection(
+            name = name,
+            type = PlaylistCollectionType.PLAYLIST,
+            trackIds = queue.map(Track::id),
+        )
+        return true
+    }
+
+    suspend fun resolveMusicVideoUrl(track: Track): String? =
+        onlineMusicRepository?.resolveMusicVideoUrl(track.title, track.artist, track.durationMs)
 
     val playbackState: StateFlow<PlaybackState> = repository.playbackState
     val geminiApiKey: StateFlow<String> = settingsRepository.geminiApiKey

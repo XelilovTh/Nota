@@ -56,6 +56,7 @@ class OnlineMusicRepositoryImpl @Inject constructor(
     private val onlineMetaFile by lazy { File(context.filesDir, ONLINE_META_FILE) }
 
     private val streamUrlCache = ConcurrentHashMap<String, CachedStreamUrl>()
+    private val videoUrlCache = ConcurrentHashMap<String, CachedStreamUrl>()
     private val chartMatchPrefs by lazy { context.getSharedPreferences(CHART_MATCH_PREFS, Context.MODE_PRIVATE) }
     private val onlineMetaMap = ConcurrentHashMap<Long, Track>()
 
@@ -115,6 +116,84 @@ class OnlineMusicRepositoryImpl @Inject constructor(
         } catch (error: Exception) {
             Result.failure(error)
         }
+    }
+
+    override suspend fun resolveMusicVideoUrl(
+        title: String,
+        artist: String,
+        durationMs: Long,
+    ): String? = withContext(ioDispatcher) {
+        val cleanTitle = title.trim()
+        val cleanArtist = artist.trim()
+        if (cleanTitle.isBlank() || cleanArtist.isBlank() || cleanArtist.equals("Unknown artist", ignoreCase = true)) {
+            return@withContext null
+        }
+        val key = "${normalizeForMatch(cleanArtist)}|${normalizeForMatch(cleanTitle)}"
+        val now = System.currentTimeMillis()
+        videoUrlCache[key]?.takeIf { now - it.savedAtMs < STREAM_URL_TTL_MS }?.let {
+            return@withContext it.url.ifBlank { null }
+        }
+        try {
+            ensureNewPipeInitialized()
+            val extractor = ServiceList.YouTube.getSearchExtractor("$cleanArtist $cleanTitle official music video")
+                .apply { fetchPage() }
+            val candidates = extractor.initialPage.items
+                .filterIsInstance<StreamInfoItem>()
+                .take(8)
+            val best = candidates
+                .mapNotNull { item ->
+                    val videoId = extractVideoIdFromUrl(item.url) ?: return@mapNotNull null
+                    videoId to scoreMusicVideo(item, cleanArtist, cleanTitle, durationMs)
+                }
+                .maxByOrNull { it.second }
+            if (best == null || best.second < 6) {
+                videoUrlCache[key] = CachedStreamUrl("", now)
+                return@withContext null
+            }
+            val info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=${best.first}")
+            val videoUrl = info.videoStreams
+                .filter { it.height in 1..720 }
+                .maxByOrNull { it.height }
+                ?.content
+                ?: info.videoStreams.firstOrNull()?.content
+            videoUrlCache[key] = CachedStreamUrl(videoUrl.orEmpty(), now)
+            videoUrl
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            videoUrlCache[key] = CachedStreamUrl("", now)
+            null
+        }
+    }
+
+    private fun scoreMusicVideo(
+        item: StreamInfoItem,
+        artist: String,
+        title: String,
+        durationMs: Long,
+    ): Int {
+        val vTitle = item.name.orEmpty()
+        val vAuthor = item.uploaderName.orEmpty()
+        val vt = normalizeForMatch(vTitle)
+        val tt = normalizeForMatch(title)
+        val va = normalizeForMatch(vAuthor)
+        val ta = normalizeForMatch(artist.substringBefore(','))
+        if (vt.isEmpty() || tt.isEmpty()) return -10
+        var score = 0
+        if (vt.contains(tt)) score += 4
+        if (ta.isNotEmpty() && (va.contains(ta) || vt.contains(ta))) score += 3
+        if (MV_POSITIVE_REGEX.containsMatchIn(vTitle)) score += 3
+        if (MV_NEGATIVE_REGEX.containsMatchIn(vTitle) && !MV_NEGATIVE_REGEX.containsMatchIn(title)) score -= 5
+        if (durationMs > 0L && item.duration > 0L) {
+            val diff = kotlin.math.abs(item.duration * 1_000L - durationMs)
+            score += when {
+                diff <= 15_000L -> 3
+                diff <= 35_000L -> 1
+                diff > 60_000L -> -6
+                else -> 0
+            }
+        }
+        return score
     }
 
     override suspend fun resolveStreamUrl(onlineId: String): String? = withContext(ioDispatcher) {
@@ -780,6 +859,8 @@ class OnlineMusicRepositoryImpl @Inject constructor(
             """<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)</script>""",
         )
         private val TOPIC_SUFFIX_REGEX = Regex("""\s*-\s*Topic$""", RegexOption.IGNORE_CASE)
+        private val MV_POSITIVE_REGEX = Regex("""official\s*(music\s*)?video|music\s*video|m/v|\bmv\b""", RegexOption.IGNORE_CASE)
+        private val MV_NEGATIVE_REGEX = Regex("""lyric|lyrics|karaoke|instrumental|cover|remix|reaction|review|live|concert|teaser|trailer|shorts|slowed|reverb|8d|1 hour|loop""", RegexOption.IGNORE_CASE)
 
         fun parsePlaylistLink(rawUrl: String): ParsedPlaylistLink? {
             val trimmed = rawUrl.trim()

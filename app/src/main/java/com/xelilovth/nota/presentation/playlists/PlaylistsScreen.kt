@@ -1,5 +1,9 @@
 package com.xelilovth.nota.presentation.playlists
 
+import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +31,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -45,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -84,6 +90,23 @@ fun PlaylistsScreen(
     var createType by remember { mutableStateOf(PlaylistCollectionType.PLAYLIST) }
     var renameTarget by remember { mutableStateOf<CustomPlaylist?>(null) }
     var deleteTarget by remember { mutableStateOf<CustomPlaylist?>(null) }
+    val context = LocalContext.current
+    val m3uLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val rawName = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        } ?: uri.lastPathSegment ?: "Imported playlist"
+        val cleanName = rawName.substringBeforeLast('.').ifBlank { "Imported playlist" }
+        val text = runCatching {
+            context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+        }.getOrNull().orEmpty()
+        val created = viewModel.importM3uPlaylist(cleanName, text)
+        if (created != null) {
+            onOpenPlaylist(created.id)
+        } else {
+            Toast.makeText(context, "No matching library tracks found in M3U.", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     val listState = rememberLazyListState()
 
@@ -157,6 +180,30 @@ fun PlaylistsScreen(
                     shape = CircleShape,
                     subtle = false,
                     onClick = {
+                        m3uLauncher.launch(arrayOf("audio/x-mpegurl", "application/vnd.apple.mpegurl", "text/plain", "*/*"))
+                    },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = AppDimens.ElementSpacing, vertical = AppDimens.RowVerticalPadding),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Outlined.UploadFile,
+                            contentDescription = null,
+                            modifier = Modifier.size(AppDimens.IconSizeSmall),
+                        )
+                        Spacer(modifier = Modifier.width(AppDimens.ShapeExtraSmall))
+                        Text("Import .m3u", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                GlassSurface(
+                    modifier = Modifier.weight(1f),
+                    shape = CircleShape,
+                    subtle = false,
+                    onClick = {
                         viewModel.clearImportError()
                         showImportLinkDialog = true
                     },
@@ -164,7 +211,7 @@ fun PlaylistsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = AppDimens.CardPadding, vertical = AppDimens.RowVerticalPadding),
+                            .padding(horizontal = AppDimens.ElementSpacing, vertical = AppDimens.RowVerticalPadding),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -173,8 +220,8 @@ fun PlaylistsScreen(
                             contentDescription = null,
                             modifier = Modifier.size(AppDimens.IconSizeSmall),
                         )
-                        Spacer(modifier = Modifier.width(AppDimens.ElementSpacing))
-                        Text("Import link", style = MaterialTheme.typography.labelLarge)
+                        Spacer(modifier = Modifier.width(AppDimens.ShapeExtraSmall))
+                        Text("Import link", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

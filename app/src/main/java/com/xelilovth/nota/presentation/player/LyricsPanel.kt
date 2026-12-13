@@ -8,6 +8,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -34,6 +35,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Translate
@@ -103,6 +106,8 @@ internal fun LyricsPanel(
     onSelectTranslationLanguage: (String) -> Unit,
     modifier: Modifier = Modifier,
     durationMs: Long = 0L,
+    focusMode: Boolean = false,
+    onToggleFocusMode: (() -> Unit)? = null,
     onFetchOnlineLyrics: (() -> Unit)? = null,
 ) {
     val showOffsetControls = state.lyrics != null &&
@@ -110,60 +115,55 @@ internal fun LyricsPanel(
         state.lyrics.syncType != LyricsSyncType.PLAIN
     val canTranslate = state.lyrics != null && !state.lyrics.instrumental
 
-    GlassSurface(
+    Column(
         modifier = modifier.fillMaxSize(),
-        shape = MaterialTheme.shapes.extraLarge,
-        elevated = false,
-        blurBackdrop = false,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            LyricsHeader(
-                syncOffsetMs = state.syncOffsetMs,
-                showOffsetControls = showOffsetControls,
-                hasLyrics = state.lyrics != null,
-                canTranslate = canTranslate,
-                showTranslation = state.showTranslation,
-                isTranslating = state.isTranslating,
-                translationLanguage = translationLanguage,
-                onCollapse = onCollapse,
-                onAdjustOffset = onAdjustOffset,
-                onImportLyrics = onImportLyrics,
-                onDeleteLyrics = onDeleteLyrics,
-                onToggleTranslation = onToggleTranslation,
-                onSelectTranslationLanguage = onSelectTranslationLanguage,
-            )
+        LyricsHeader(
+            syncOffsetMs = state.syncOffsetMs,
+            showOffsetControls = showOffsetControls,
+            hasLyrics = state.lyrics != null,
+            canTranslate = canTranslate,
+            showTranslation = state.showTranslation,
+            isTranslating = state.isTranslating,
+            translationLanguage = translationLanguage,
+            focusMode = focusMode,
+            onToggleFocusMode = onToggleFocusMode,
+            onCollapse = onCollapse,
+            onAdjustOffset = onAdjustOffset,
+            onImportLyrics = onImportLyrics,
+            onDeleteLyrics = onDeleteLyrics,
+            onToggleTranslation = onToggleTranslation,
+            onSelectTranslationLanguage = onSelectTranslationLanguage,
+        )
 
-            when {
-                state.isLoading || (!state.notFound && state.lyrics == null) -> LoadingLyrics()
-                state.lyrics?.instrumental == true -> EmptyLyrics(
-                    titleRes = R.string.lyrics_instrumental,
-                    subtitleRes = R.string.lyrics_instrumental_description,
-                    errorMessage = state.errorMessage,
-                    onImportLyrics = onImportLyrics,
-                    onGenerateWithGemini = null,
-                    onFetchOnlineLyrics = null,
-                )
-                state.lyrics == null -> EmptyLyrics(
-                    titleRes = R.string.lyrics_not_available,
-                    subtitleRes = R.string.lyrics_not_found_description,
-                    errorMessage = state.errorMessage,
-                    onImportLyrics = onImportLyrics,
-                    onGenerateWithGemini = onGenerateWithGemini,
-                    onFetchOnlineLyrics = onFetchOnlineLyrics,
-                )
-                else -> LyricsContent(
-                    lyrics = state.lyrics,
-                    positionMs = positionMs,
-                    durationMs = durationMs,
-                    syncOffsetMs = state.syncOffsetMs,
-                    showTranslation = state.showTranslation,
-                    isPlaying = isPlaying,
-                    onSeekTo = onSeekTo,
-                )
-            }
+        when {
+            state.isLoading || (!state.notFound && state.lyrics == null) -> LoadingLyrics()
+            state.lyrics?.instrumental == true -> EmptyLyrics(
+                titleRes = R.string.lyrics_instrumental,
+                subtitleRes = R.string.lyrics_instrumental_description,
+                errorMessage = state.errorMessage,
+                onImportLyrics = onImportLyrics,
+                onGenerateWithGemini = null,
+                onFetchOnlineLyrics = null,
+            )
+            state.lyrics == null -> EmptyLyrics(
+                titleRes = R.string.lyrics_not_available,
+                subtitleRes = R.string.lyrics_not_found_description,
+                errorMessage = state.errorMessage,
+                onImportLyrics = onImportLyrics,
+                onGenerateWithGemini = onGenerateWithGemini,
+                onFetchOnlineLyrics = onFetchOnlineLyrics,
+            )
+            else -> LyricsContent(
+                lyrics = state.lyrics,
+                positionMs = positionMs,
+                durationMs = durationMs,
+                syncOffsetMs = state.syncOffsetMs,
+                showTranslation = state.showTranslation,
+                isPlaying = isPlaying,
+                onSeekTo = onSeekTo,
+            )
         }
     }
 }
@@ -178,6 +178,8 @@ private fun LyricsHeader(
     showTranslation: Boolean,
     isTranslating: Boolean,
     translationLanguage: String,
+    focusMode: Boolean,
+    onToggleFocusMode: (() -> Unit)?,
     onCollapse: () -> Unit,
     onAdjustOffset: (Long) -> Unit,
     onImportLyrics: () -> Unit,
@@ -227,6 +229,19 @@ private fun LyricsHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppDimens.ShapeExtraSmall),
         ) {
+            if (onToggleFocusMode != null && hasLyrics) {
+                IconButton(
+                    onClick = onToggleFocusMode,
+                    modifier = Modifier.size(AppDimens.LyricsToolbarButtonSize),
+                ) {
+                    Icon(
+                        imageVector = if (focusMode) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
+                        contentDescription = if (focusMode) "Exit focus mode" else "Focus mode",
+                        modifier = Modifier.size(AppDimens.LyricsToolbarIconSize),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             if (showOffsetControls) {
                 IconButton(
                     onClick = { onAdjustOffset(-OFFSET_STEP_MS) },
@@ -615,12 +630,40 @@ private fun LyricsContent(
     }
 
     val isLightGlass = LocalGlassColors.current.subtleRowBorder
+    val isLongPause = remember(lines, activeLineIndex, effectivePositionMs, lyrics.syncType) {
+        if (lyrics.syncType == LyricsSyncType.PLAIN || activeLineIndex >= 0 || lines.isEmpty()) {
+            false
+        } else {
+            val firstStart = lines.first().startMs
+            if (firstStart != null && effectivePositionMs < firstStart) {
+                firstStart >= 4_000L
+            } else {
+                val prevIndex = lines.indexOfLast { (it.startMs ?: Long.MAX_VALUE) <= effectivePositionMs }
+                if (prevIndex in 0 until lines.lastIndex) {
+                    val prevEnd = lines[prevIndex].endMs ?: lines[prevIndex].startMs ?: 0L
+                    val nextStart = lines[prevIndex + 1].startMs ?: 0L
+                    nextStart - prevEnd >= 4_000L
+                } else {
+                    false
+                }
+            }
+        }
+    }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .clipToBounds()
-            .verticalEdgeFade(AppDimens.LyricsEdgeFadeHeight),
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (isLongPause) {
+            BreathingDotsIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = AppDimens.ElementSpacing),
+            )
+        }
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clipToBounds()
+                .verticalEdgeFade(AppDimens.LyricsEdgeFadeHeight),
         state = listState,
         contentPadding = PaddingValues(
             horizontal = AppDimens.LyricsContentHorizontalPadding,
@@ -712,6 +755,44 @@ private fun LyricsContent(
                     )
                 }
             }
+        }
+    }
+    }
+}
+
+@Composable
+private fun BreathingDotsIndicator(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "lyrics_breathing_dots")
+    val dot1 by transition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.95f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "dot1",
+    )
+    val dot2 by transition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.95f,
+        animationSpec = infiniteRepeatable(tween(900, delayMillis = 250), RepeatMode.Reverse),
+        label = "dot2",
+    )
+    val dot3 by transition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.95f,
+        animationSpec = infiniteRepeatable(tween(900, delayMillis = 500), RepeatMode.Reverse),
+        label = "dot3",
+    )
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        listOf(dot1, dot2, dot3).forEach { alpha ->
+            Box(
+                modifier = Modifier
+                    .size(AppDimens.ElementSpacing)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = alpha)),
+            )
         }
     }
 }
