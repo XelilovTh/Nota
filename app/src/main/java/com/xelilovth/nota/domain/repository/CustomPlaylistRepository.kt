@@ -14,4 +14,5 @@ interface CustomPlaylistRepository {
     fun deletePlaylist(playlistId: String)
     fun addTrack(playlistId: String, trackId: Long)
     fun removeTrack(playlistId: String, trackId: Long)
+    fun moveTrack(playlistId: String, fromIndex: Int, toIndex: Int) = Unit
 }

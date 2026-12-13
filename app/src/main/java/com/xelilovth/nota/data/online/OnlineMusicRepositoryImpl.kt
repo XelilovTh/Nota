@@ -151,10 +151,15 @@ class OnlineMusicRepositoryImpl @Inject constructor(
                 return@withContext null
             }
             val info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=${best.first}")
-            val videoUrl = info.videoStreams
-                .filter { it.height in 1..720 }
+            val videoUrl = info.videoOnlyStreams
+                .filter { it.height in 1..720 && it.format?.mimeType?.contains("mp4", ignoreCase = true) == true }
                 .maxByOrNull { it.height }
                 ?.content
+                ?: info.videoStreams
+                    .filter { it.height in 1..720 }
+                    .maxByOrNull { it.height }
+                    ?.content
+                ?: info.videoOnlyStreams.firstOrNull { it.height in 1..720 }?.content
                 ?: info.videoStreams.firstOrNull()?.content
             videoUrlCache[key] = CachedStreamUrl(videoUrl.orEmpty(), now)
             videoUrl
@@ -174,8 +179,14 @@ class OnlineMusicRepositoryImpl @Inject constructor(
     ): Int {
         val vTitle = item.name.orEmpty()
         val vAuthor = item.uploaderName.orEmpty()
+        val baseTitle = title
+            .substringBefore(" (")
+            .substringBefore(" [")
+            .substringBefore(" - ")
+            .trim()
+            .ifBlank { title }
         val vt = normalizeForMatch(vTitle)
-        val tt = normalizeForMatch(title)
+        val tt = normalizeForMatch(baseTitle)
         val va = normalizeForMatch(vAuthor)
         val ta = normalizeForMatch(artist.substringBefore(','))
         if (vt.isEmpty() || tt.isEmpty()) return -10

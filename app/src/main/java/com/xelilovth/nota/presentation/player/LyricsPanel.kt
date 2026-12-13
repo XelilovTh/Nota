@@ -1,5 +1,6 @@
 package com.xelilovth.nota.presentation.player
 
+import android.os.Build
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -33,7 +34,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
@@ -43,6 +46,7 @@ import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -59,6 +63,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Shadow
@@ -81,6 +86,7 @@ import com.xelilovth.nota.R
 import com.xelilovth.nota.domain.model.LyricLine
 import com.xelilovth.nota.domain.model.LyricsSyncType
 import com.xelilovth.nota.domain.model.TrackLyrics
+import com.xelilovth.nota.ui.components.GlassDropdownMenu
 import com.xelilovth.nota.ui.components.GlassSurface
 import com.xelilovth.nota.ui.components.verticalEdgeFade
 import com.xelilovth.nota.ui.theme.AppDimens
@@ -132,6 +138,7 @@ internal fun LyricsPanel(
             onCollapse = onCollapse,
             onAdjustOffset = onAdjustOffset,
             onImportLyrics = onImportLyrics,
+            onGenerateWithGemini = onGenerateWithGemini,
             onDeleteLyrics = onDeleteLyrics,
             onToggleTranslation = onToggleTranslation,
             onSelectTranslationLanguage = onSelectTranslationLanguage,
@@ -183,12 +190,14 @@ private fun LyricsHeader(
     onCollapse: () -> Unit,
     onAdjustOffset: (Long) -> Unit,
     onImportLyrics: () -> Unit,
+    onGenerateWithGemini: () -> Unit,
     onDeleteLyrics: () -> Unit,
     onToggleTranslation: () -> Unit,
     onSelectTranslationLanguage: (String) -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
     var showLanguageMenu by remember { mutableStateOf(false) }
+    var showLyricsMenu by remember { mutableStateOf(false) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
@@ -229,49 +238,6 @@ private fun LyricsHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppDimens.ShapeExtraSmall),
         ) {
-            if (onToggleFocusMode != null && hasLyrics) {
-                IconButton(
-                    onClick = onToggleFocusMode,
-                    modifier = Modifier.size(AppDimens.LyricsToolbarButtonSize),
-                ) {
-                    Icon(
-                        imageVector = if (focusMode) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
-                        contentDescription = if (focusMode) "Exit focus mode" else "Focus mode",
-                        modifier = Modifier.size(AppDimens.LyricsToolbarIconSize),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            if (showOffsetControls) {
-                IconButton(
-                    onClick = { onAdjustOffset(-OFFSET_STEP_MS) },
-                    modifier = Modifier.size(AppDimens.LyricsToolbarButtonSize),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Remove,
-                        contentDescription = "Decrease lyrics sync offset",
-                        modifier = Modifier.size(AppDimens.LyricsToolbarIconSize),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Text(
-                    text = formatSyncOffset(syncOffsetMs),
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Medium,
-                )
-                IconButton(
-                    onClick = { onAdjustOffset(OFFSET_STEP_MS) },
-                    modifier = Modifier.size(AppDimens.LyricsToolbarButtonSize),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Add,
-                        contentDescription = "Increase lyrics sync offset",
-                        modifier = Modifier.size(AppDimens.LyricsToolbarIconSize),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
             if (canTranslate) {
                 Box(
                     modifier = Modifier
@@ -306,29 +272,103 @@ private fun LyricsHeader(
                     }
                 }
             }
-            if (hasLyrics) {
+            if (onToggleFocusMode != null && hasLyrics) {
                 IconButton(
-                    onClick = { showDeleteConfirmDialog = true },
+                    onClick = onToggleFocusMode,
                     modifier = Modifier.size(AppDimens.LyricsToolbarButtonSize),
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = stringResource(R.string.lyrics_delete),
+                        imageVector = if (focusMode) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
+                        contentDescription = if (focusMode) "Exit focus mode" else "Focus mode",
                         modifier = Modifier.size(AppDimens.LyricsToolbarIconSize),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            IconButton(
-                onClick = onImportLyrics,
-                modifier = Modifier.size(AppDimens.LyricsToolbarButtonSize),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.UploadFile,
-                    contentDescription = "Import .lrc",
-                    modifier = Modifier.size(AppDimens.LyricsToolbarIconSize),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Box {
+                IconButton(
+                    onClick = { showLyricsMenu = true },
+                    modifier = Modifier.size(AppDimens.LyricsToolbarButtonSize),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreVert,
+                        contentDescription = "Lyrics options",
+                        modifier = Modifier.size(AppDimens.LyricsToolbarIconSize),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                GlassDropdownMenu(
+                    expanded = showLyricsMenu,
+                    onDismissRequest = { showLyricsMenu = false },
+                ) {
+                    if (showOffsetControls) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = AppDimens.CardPadding, vertical = AppDimens.ShapeExtraSmall),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton(
+                                onClick = { onAdjustOffset(-OFFSET_STEP_MS) },
+                                modifier = Modifier.size(AppDimens.LyricsToolbarButtonSize),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Remove,
+                                    contentDescription = "Decrease lyrics sync offset",
+                                    modifier = Modifier.size(AppDimens.LyricsToolbarIconSize),
+                                )
+                            }
+                            Text(
+                                text = "Sync ${formatSyncOffset(syncOffsetMs)}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.Medium,
+                            )
+                            IconButton(
+                                onClick = { onAdjustOffset(OFFSET_STEP_MS) },
+                                modifier = Modifier.size(AppDimens.LyricsToolbarButtonSize),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Add,
+                                    contentDescription = "Increase lyrics sync offset",
+                                    modifier = Modifier.size(AppDimens.LyricsToolbarIconSize),
+                                )
+                            }
+                        }
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.lyrics_import_lrc)) },
+                        leadingIcon = { Icon(Icons.Outlined.UploadFile, contentDescription = null) },
+                        onClick = {
+                            showLyricsMenu = false
+                            onImportLyrics()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.lyrics_generate_gemini)) },
+                        leadingIcon = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
+                        onClick = {
+                            showLyricsMenu = false
+                            onGenerateWithGemini()
+                        },
+                    )
+                    if (hasLyrics) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.lyrics_delete), color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
+                            },
+                            onClick = {
+                                showLyricsMenu = false
+                                showDeleteConfirmDialog = true
+                            },
+                        )
+                    }
+                }
             }
         }
     }
@@ -695,11 +735,22 @@ private fun LyricsContent(
                 scaleX = lineScale
                 scaleY = lineScale
             }
+            val dofBlurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && activeLineIndex >= 0) {
+                val dist = kotlin.math.abs(index - activeLineIndex)
+                when {
+                    dist >= 3 -> Modifier.blur(AppDimens.LyricsDofBlurFar)
+                    dist == 2 -> Modifier.blur(AppDimens.LyricsDofBlurNear)
+                    else -> Modifier
+                }
+            } else {
+                Modifier
+            }
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(scaleModifier)
+                    .then(dofBlurModifier)
                     .then(clickableModifier),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

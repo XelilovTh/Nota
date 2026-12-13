@@ -1,6 +1,7 @@
 package com.xelilovth.nota.presentation.player
 
 import androidx.lifecycle.ViewModel
+import com.xelilovth.nota.domain.model.AppSettings
 import com.xelilovth.nota.domain.model.DeleteTrackResult
 import com.xelilovth.nota.domain.model.OfflineStorageLocation
 import com.xelilovth.nota.domain.model.PlaybackState
@@ -97,6 +98,7 @@ class PlayerViewModel @Inject constructor(
     val geminiApiKey: StateFlow<String> = settingsRepository.geminiApiKey
     val groqApiKey: StateFlow<String> = settingsRepository.groqApiKey
     val translationLanguage: StateFlow<String> = settingsRepository.lyricsTranslationLanguage
+    val settings: StateFlow<AppSettings> = settingsRepository.settings
     val favoriteTrackIds: StateFlow<Set<Long>> = settingsRepository.favoriteTrackIds
     val downloadProgress: StateFlow<Map<Long, Int>> =
         onlineMusicRepository?.downloadProgress ?: MutableStateFlow(emptyMap())
@@ -141,6 +143,21 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun toggleFavorite(trackId: Long) = settingsRepository.toggleFavorite(trackId)
+
+    fun setEqEnabled(enabled: Boolean) = settingsRepository.setEqEnabled(enabled)
+
+    fun setEqPreset(preset: String, bandsDb: List<Float>) = settingsRepository.setEqBands(preset, bandsDb)
+
+    fun setEqBand(index: Int, db: Float) {
+        val updated = settings.value.eqBandsDb.toMutableList()
+        while (updated.size < AppSettings.EQ_FREQUENCIES_HZ.size) updated.add(0f)
+        if (index in updated.indices) {
+            updated[index] = db.coerceIn(-12f, 12f)
+            settingsRepository.setEqBands("Custom", updated)
+        }
+    }
+
+    fun setNormalizeVolume(enabled: Boolean) = settingsRepository.setNormalizeVolume(enabled)
 
     fun loadLyrics(track: Track) {
         val current = _lyricsState.value

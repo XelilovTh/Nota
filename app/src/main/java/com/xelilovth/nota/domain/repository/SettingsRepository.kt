@@ -26,6 +26,9 @@ interface SettingsRepository {
     fun setStreamCacheSizeMb(sizeMb: Int) = Unit
     fun setUsageStatsEnabled(enabled: Boolean) = Unit
     fun setWidgetAnimationEnabled(enabled: Boolean) = Unit
+    fun setEqEnabled(enabled: Boolean) = Unit
+    fun setEqBands(preset: String, bandsDb: List<Float>) = Unit
+    fun setNormalizeVolume(enabled: Boolean) = Unit
     fun addRecentTrack(trackId: Long)
     fun setGeminiApiKey(key: String) = Unit
     fun setGroqApiKey(key: String) = Unit

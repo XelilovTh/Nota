@@ -73,6 +73,7 @@ import com.xelilovth.nota.domain.model.DeleteTrackResult
 import com.xelilovth.nota.data.media.StreamCacheHolder
 import com.xelilovth.nota.domain.model.OfflineStorageLocation
 import com.xelilovth.nota.domain.model.ThemeMode
+import com.xelilovth.nota.ui.components.EqualizerDialog
 import com.xelilovth.nota.ui.components.GlassSurface
 import com.xelilovth.nota.ui.components.formatDuration
 import com.xelilovth.nota.ui.theme.AppDimens
@@ -101,6 +102,7 @@ fun SettingsScreen(
     var showFolderFilterDialog by remember { mutableStateOf(false) }
     var showDuplicatesDialog by remember { mutableStateOf(false) }
     var showFeedbackDialog by remember { mutableStateOf(false) }
+    var showEqualizerDialog by remember { mutableStateOf(false) }
     var pendingDeleteTrackId by remember { mutableStateOf<Long?>(null) }
 
     val deleteLauncher = rememberLauncherForActivityResult(
@@ -352,6 +354,28 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showEqualizerDialog = true }
+                            .padding(AppDimens.CardPadding),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Equalizer & Audio", style = MaterialTheme.typography.titleMedium)
+                            val eqSummary = buildList {
+                                if (settings.eqEnabled) add("EQ: ${settings.eqPreset}")
+                                if (settings.normalizeVolume) add("Normalize")
+                            }.joinToString(" · ").ifBlank { "Off" }
+                            Text(
+                                eqSummary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Equalizer & Audio")
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     Row(
@@ -852,6 +876,17 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showEqualizerDialog) {
+        EqualizerDialog(
+            settings = settings,
+            onToggleEq = viewModel::setEqEnabled,
+            onSelectPreset = viewModel::setEqPreset,
+            onChangeBand = viewModel::setEqBand,
+            onToggleNormalize = viewModel::setNormalizeVolume,
+            onDismiss = { showEqualizerDialog = false },
+        )
     }
 
     if (showGeminiKeyDialog) {

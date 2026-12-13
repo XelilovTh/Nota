@@ -18,6 +18,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.xelilovth.nota.AppVisibility
+import com.xelilovth.nota.data.media.AudioEffectsManager
 import com.xelilovth.nota.data.media.AudioEqualizerAnalyzer
 import com.xelilovth.nota.data.media.PlaybackService
 import com.xelilovth.nota.data.media.PlaybackNavigation
@@ -131,6 +132,9 @@ class PlaybackRepositoryImpl @Inject constructor(
             savePlaybackSnapshot(player.currentPosition.coerceAtLeast(0L))
             prefetchNextChartTrack()
         }
+        override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            AudioEffectsManager.apply(audioSessionId, settingsRepository.settings.value)
+        }
         override fun onPlayerError(error: PlaybackException) = handlePlayerError(error)
     }
 
@@ -160,6 +164,12 @@ class PlaybackRepositoryImpl @Inject constructor(
                         fadeJob?.cancel()
                         player.volume = 1.0f
                     }
+                }
+        }
+        scope.launch {
+            settingsRepository.settings
+                .collect { appSettings ->
+                    AudioEffectsManager.apply(player.audioSessionId, appSettings)
                 }
         }
         onlineMusicRepository?.let { onlineRepo ->

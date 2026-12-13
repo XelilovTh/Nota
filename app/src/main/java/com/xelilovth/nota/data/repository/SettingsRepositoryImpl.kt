@@ -81,6 +81,27 @@ class SettingsRepositoryImpl @Inject constructor(
         _settings.value = _settings.value.copy(widgetAnimationEnabled = enabled)
     }
 
+    override fun setEqEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_EQ_ENABLED, enabled).apply()
+        _settings.value = _settings.value.copy(eqEnabled = enabled)
+    }
+
+    override fun setEqBands(preset: String, bandsDb: List<Float>) {
+        val normalized = AppSettings.EQ_FREQUENCIES_HZ.indices.map { i ->
+            (bandsDb.getOrNull(i) ?: 0f).coerceIn(-12f, 12f)
+        }
+        prefs.edit()
+            .putString(KEY_EQ_PRESET, preset)
+            .putString(KEY_EQ_BANDS_DB, normalized.joinToString(","))
+            .apply()
+        _settings.value = _settings.value.copy(eqPreset = preset, eqBandsDb = normalized)
+    }
+
+    override fun setNormalizeVolume(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_NORMALIZE_VOLUME, enabled).apply()
+        _settings.value = _settings.value.copy(normalizeVolume = enabled)
+    }
+
     override fun addRecentTrack(trackId: Long) {
         val updated = (listOf(trackId) + _recentTrackIds.value.filterNot { it == trackId }).take(10)
         prefs.edit().putString(KEY_RECENT_TRACK_IDS, updated.joinToString(",")).apply()
@@ -166,6 +187,10 @@ class SettingsRepositoryImpl @Inject constructor(
         // On by default for GitHub builds, opt-in on F-Droid (see app/build.gradle.kts).
         val usageStatsEnabled = prefs.getBoolean(KEY_USAGE_STATS_ENABLED, BuildConfig.USAGE_STATS_DEFAULT)
         val widgetAnimationEnabled = prefs.getBoolean(KEY_WIDGET_ANIMATION_ENABLED, true)
+        val eqEnabled = prefs.getBoolean(KEY_EQ_ENABLED, false)
+        val eqPreset = prefs.getString(KEY_EQ_PRESET, "Flat") ?: "Flat"
+        val eqBandsDb = loadEqBands()
+        val normalizeVolume = prefs.getBoolean(KEY_NORMALIZE_VOLUME, false)
         return AppSettings(
             themeMode = themeMode,
             hideShortTracks = hideShort,
@@ -174,7 +199,17 @@ class SettingsRepositoryImpl @Inject constructor(
             streamCacheSizeMb = streamCacheSizeMb,
             usageStatsEnabled = usageStatsEnabled,
             widgetAnimationEnabled = widgetAnimationEnabled,
+            eqEnabled = eqEnabled,
+            eqPreset = eqPreset,
+            eqBandsDb = eqBandsDb,
+            normalizeVolume = normalizeVolume,
         )
+    }
+
+    private fun loadEqBands(): List<Float> {
+        val raw = prefs.getString(KEY_EQ_BANDS_DB, null) ?: return AppSettings.DEFAULT_EQ_BANDS
+        val parsed = raw.split(",").mapNotNull { it.trim().toFloatOrNull()?.coerceIn(-12f, 12f) }
+        return if (parsed.size == AppSettings.EQ_FREQUENCIES_HZ.size) parsed else AppSettings.DEFAULT_EQ_BANDS
     }
 
     private fun loadRecentTrackIds(): List<Long> {
@@ -270,5 +305,9 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_STREAM_CACHE_SIZE_MB = "stream_cache_size_mb"
         const val KEY_USAGE_STATS_ENABLED = "usage_stats_enabled"
         const val KEY_WIDGET_ANIMATION_ENABLED = "widget_animation_enabled"
+        const val KEY_EQ_ENABLED = "eq_enabled"
+        const val KEY_EQ_PRESET = "eq_preset"
+        const val KEY_EQ_BANDS_DB = "eq_bands_db"
+        const val KEY_NORMALIZE_VOLUME = "normalize_volume"
     }
 }

@@ -87,6 +87,21 @@ class CustomPlaylistRepositoryImpl @Inject constructor(
         )
     }
 
+    override fun moveTrack(playlistId: String, fromIndex: Int, toIndex: Int) {
+        updateAndSave(
+            _playlists.value.map { playlist ->
+                if (playlist.id != playlistId) return@map playlist
+                if (fromIndex !in playlist.trackIds.indices || toIndex !in playlist.trackIds.indices || fromIndex == toIndex) {
+                    return@map playlist
+                }
+                val mutable = playlist.trackIds.toMutableList()
+                val item = mutable.removeAt(fromIndex)
+                mutable.add(toIndex, item)
+                playlist.copy(trackIds = mutable)
+            },
+        )
+    }
+
     private fun updateAndSave(updated: List<CustomPlaylist>) {
         _playlists.value = updated
         val array = JSONArray()

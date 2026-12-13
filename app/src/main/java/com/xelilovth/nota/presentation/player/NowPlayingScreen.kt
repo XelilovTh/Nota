@@ -5,6 +5,7 @@ import android.view.TextureView
 import android.widget.Toast
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -56,6 +57,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -119,6 +121,7 @@ import com.xelilovth.nota.domain.model.Track
 import com.xelilovth.nota.presentation.playlists.AddToPlaylistSheet
 import com.xelilovth.nota.presentation.playlists.PlaylistNameDialog
 import com.xelilovth.nota.ui.components.AudioWaveformVisualizer
+import com.xelilovth.nota.ui.components.EqualizerDialog
 import com.xelilovth.nota.ui.components.GlassBottomSheet
 import com.xelilovth.nota.ui.components.GlassDropdownMenu
 import com.xelilovth.nota.ui.components.GlassSurface
@@ -189,6 +192,7 @@ fun NowPlayingScreen(
     val geminiApiKey by viewModel.geminiApiKey.collectAsStateWithLifecycle()
     val groqApiKey by viewModel.groqApiKey.collectAsStateWithLifecycle()
     val translationLanguage by viewModel.translationLanguage.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     val favoriteTrackIds by viewModel.favoriteTrackIds.collectAsStateWithLifecycle()
     val downloadProgress by viewModel.downloadProgress.collectAsStateWithLifecycle()
     val downloadedOnlineIds by viewModel.downloadedOnlineIds.collectAsStateWithLifecycle()
@@ -212,9 +216,10 @@ fun NowPlayingScreen(
     }
     var showQueueSheet by remember { mutableStateOf(false) }
     var showSaveQueueDialog by remember { mutableStateOf(false) }
+    var showEqualizerDialog by remember { mutableStateOf(false) }
     var showAddToPlaylist by remember { mutableStateOf(false) }
     var lyricsFocusMode by remember { mutableStateOf(false) }
-    var videoEnabled by remember { mutableStateOf(false) }
+    var videoEnabled by remember { mutableStateOf(true) }
     var musicVideoUrl by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(state.track?.id, videoEnabled) {
         val current = state.track
@@ -312,45 +317,21 @@ fun NowPlayingScreen(
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             if (state.track != null) {
-                IconButton(onClick = { videoEnabled = !videoEnabled }) {
-                    Icon(
-                        imageVector = if (videoEnabled) Icons.Filled.Videocam else Icons.Outlined.Videocam,
-                        contentDescription = if (videoEnabled) "Hide background video" else "Show background video",
-                        tint = if (videoEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 val canSaveOffline = state.track.isOnline || state.track.onlineId != null
                 val isDownloaded = state.track.onlineId != null && state.track.onlineId in downloadedOnlineIds
                 val progress = downloadProgress[state.track.id]
-                if (canSaveOffline) {
-                    IconButton(
-                        enabled = progress == null,
-                        onClick = {
-                            if (isDownloaded) {
-                                Toast.makeText(context, "Already saved for offline listening", Toast.LENGTH_SHORT).show()
-                            } else {
-                                showDownloadDialog = true
-                            }
-                        },
-                    ) {
-                        if (progress != null) {
-                            if (progress > 0) {
-                                CircularProgressIndicator(
-                                    progress = { progress / 100f },
-                                    modifier = Modifier.size(AppDimens.IconSizeSmall),
-                                    strokeWidth = AppDimens.BorderWidth,
-                                )
-                            } else {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(AppDimens.IconSizeSmall),
-                                    strokeWidth = AppDimens.BorderWidth,
-                                )
-                            }
+                if (canSaveOffline && progress != null) {
+                    IconButton(enabled = false, onClick = {}) {
+                        if (progress > 0) {
+                            CircularProgressIndicator(
+                                progress = { progress / 100f },
+                                modifier = Modifier.size(AppDimens.IconSizeSmall),
+                                strokeWidth = AppDimens.BorderWidth,
+                            )
                         } else {
-                            Icon(
-                                imageVector = if (isDownloaded) Icons.Filled.DownloadDone else Icons.Outlined.DownloadForOffline,
-                                contentDescription = if (isDownloaded) "Saved offline" else "Save for offline",
-                                tint = if (isDownloaded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(AppDimens.IconSizeSmall),
+                                strokeWidth = AppDimens.BorderWidth,
                             )
                         }
                     }
@@ -374,7 +355,20 @@ fun NowPlayingScreen(
                         expanded = showTrackMenu,
                         onDismissRequest = { showTrackMenu = false },
                     ) {
-                        if ((state.track.isOnline || state.track.onlineId != null) && !isDownloaded && progress == null) {
+                        DropdownMenuItem(
+                            text = { Text(if (videoEnabled) "Background video: On" else "Background video: Off") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (videoEnabled) Icons.Filled.Videocam else Icons.Outlined.Videocam,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                videoEnabled = !videoEnabled
+                                showTrackMenu = false
+                            },
+                        )
+                        if (canSaveOffline && !isDownloaded && progress == null) {
                             DropdownMenuItem(
                                 text = { Text("Save for offline") },
                                 leadingIcon = {
@@ -386,6 +380,14 @@ fun NowPlayingScreen(
                                 },
                             )
                         }
+                        DropdownMenuItem(
+                            text = { Text("Equalizer & Audio") },
+                            leadingIcon = { Icon(Icons.Outlined.GraphicEq, contentDescription = null) },
+                            onClick = {
+                                showTrackMenu = false
+                                showEqualizerDialog = true
+                            },
+                        )
                         DropdownMenuItem(
                             text = { Text("Add to playlist") },
                             leadingIcon = {
@@ -1018,6 +1020,17 @@ fun NowPlayingScreen(
         }
     }
 
+    if (showEqualizerDialog) {
+        EqualizerDialog(
+            settings = settings,
+            onToggleEq = viewModel::setEqEnabled,
+            onSelectPreset = viewModel::setEqPreset,
+            onChangeBand = viewModel::setEqBand,
+            onToggleNormalize = viewModel::setNormalizeVolume,
+            onDismiss = { showEqualizerDialog = false },
+        )
+    }
+
     if (showSaveQueueDialog) {
         PlaylistNameDialog(
             title = "Save queue as playlist",
@@ -1420,6 +1433,7 @@ private fun SilentMusicVideoBackground(
         ExoPlayer.Builder(context).build().apply {
             volume = 0f
             repeatMode = Player.REPEAT_MODE_ONE
+            videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
         }
     }
 

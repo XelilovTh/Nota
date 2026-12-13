@@ -84,6 +84,8 @@ object AppDimens {
     val LyricsInactiveLineFontSize = 18.sp
     val LyricsHeaderHeight = 48.dp
     val LyricsEdgeFadeHeight = 28.dp
+    val LyricsDofBlurNear = 1.dp
+    val LyricsDofBlurFar = 2.dp
     val LyricsScrubberHeight = 20.dp
 
     val VisualizerWidth = 44.dp

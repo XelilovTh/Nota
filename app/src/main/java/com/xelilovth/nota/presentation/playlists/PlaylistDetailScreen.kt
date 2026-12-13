@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -24,12 +25,15 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -140,6 +144,7 @@ fun PlaylistDetailScreen(
     }
 
     var showAddSongsSheet by remember { mutableStateOf(false) }
+    var reorderMode by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
@@ -251,6 +256,15 @@ fun PlaylistDetailScreen(
                                         Text(" Shuffle")
                                     }
                                 }
+                                if (customPlaylist != null && playlistTracks.size > 1) {
+                                    IconButton(onClick = { reorderMode = !reorderMode }) {
+                                        Icon(
+                                            imageVector = if (reorderMode) Icons.Filled.Check else Icons.Outlined.SwapVert,
+                                            contentDescription = if (reorderMode) "Done reordering" else "Reorder tracks",
+                                            tint = if (reorderMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
                                 if (playlistTracks.isNotEmpty()) {
                                     IconButton(
                                         onClick = {
@@ -274,13 +288,17 @@ fun PlaylistDetailScreen(
                         }
                     }
                 }
-                items(playlistTracks, key = Track::id, contentType = { "track" }) { track ->
+                itemsIndexed(playlistTracks, key = { _, track -> track.id }, contentType = { _, _ -> "track" }) { index, track ->
                     val isCurrent = track.id == activeTrackId
                     GlassSurface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.medium,
                         subtle = true,
-                        onClick = { onPlayWithNotificationPermission { viewModel.playTracks(playlistTracks, track) } },
+                        onClick = {
+                            if (!reorderMode) {
+                                onPlayWithNotificationPermission { viewModel.playTracks(playlistTracks, track) }
+                            }
+                        },
                     ) {
                         Row(
                             modifier = Modifier
@@ -317,7 +335,28 @@ fun PlaylistDetailScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            if (customPlaylist != null) {
+                            if (customPlaylist != null && reorderMode) {
+                                IconButton(
+                                    enabled = index > 0,
+                                    onClick = { viewModel.moveTrackInPlaylist(customPlaylist.id, index, index - 1) },
+                                ) {
+                                    Icon(
+                                        Icons.Filled.KeyboardArrowUp,
+                                        contentDescription = "Move up",
+                                        modifier = Modifier.size(AppDimens.IconSizeSmall),
+                                    )
+                                }
+                                IconButton(
+                                    enabled = index < playlistTracks.lastIndex,
+                                    onClick = { viewModel.moveTrackInPlaylist(customPlaylist.id, index, index + 1) },
+                                ) {
+                                    Icon(
+                                        Icons.Filled.KeyboardArrowDown,
+                                        contentDescription = "Move down",
+                                        modifier = Modifier.size(AppDimens.IconSizeSmall),
+                                    )
+                                }
+                            } else if (customPlaylist != null) {
                                 IconButton(
                                     onClick = { viewModel.removeTrackFromPlaylist(customPlaylist.id, track.id) },
                                 ) {

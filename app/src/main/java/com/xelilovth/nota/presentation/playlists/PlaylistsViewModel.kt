@@ -179,6 +179,9 @@ class PlaylistsViewModel @Inject constructor(
     fun removeTrackFromPlaylist(playlistId: String, trackId: Long) =
         customPlaylistRepository.removeTrack(playlistId, trackId)
 
+    fun moveTrackInPlaylist(playlistId: String, fromIndex: Int, toIndex: Int) =
+        customPlaylistRepository.moveTrack(playlistId, fromIndex, toIndex)
+
     fun playTracks(playlistTracks: List<Track>, startTrack: Track? = null) {
         if (playlistTracks.isEmpty()) return
         val selected = startTrack ?: playlistTracks.first()

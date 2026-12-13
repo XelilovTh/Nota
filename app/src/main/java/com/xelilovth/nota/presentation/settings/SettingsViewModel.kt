@@ -60,6 +60,21 @@ class SettingsViewModel @Inject constructor(
 
     fun setWidgetAnimationEnabled(enabled: Boolean) = settingsRepository.setWidgetAnimationEnabled(enabled)
 
+    fun setEqEnabled(enabled: Boolean) = settingsRepository.setEqEnabled(enabled)
+
+    fun setEqPreset(preset: String, bandsDb: List<Float>) = settingsRepository.setEqBands(preset, bandsDb)
+
+    fun setEqBand(index: Int, db: Float) {
+        val updated = settings.value.eqBandsDb.toMutableList()
+        while (updated.size < AppSettings.EQ_FREQUENCIES_HZ.size) updated.add(0f)
+        if (index in updated.indices) {
+            updated[index] = db.coerceIn(-12f, 12f)
+            settingsRepository.setEqBands("Custom", updated)
+        }
+    }
+
+    fun setNormalizeVolume(enabled: Boolean) = settingsRepository.setNormalizeVolume(enabled)
+
     fun setUsageStatsEnabled(enabled: Boolean) {
         settingsRepository.setUsageStatsEnabled(enabled)
         if (enabled) usageRepository.onAppOpened()
