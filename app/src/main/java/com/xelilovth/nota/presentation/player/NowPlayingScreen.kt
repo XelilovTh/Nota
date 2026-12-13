@@ -8,6 +8,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -1421,6 +1422,7 @@ private fun touchOffsetToArcProgress(offset: Offset, width: Float, height: Float
     }
 }
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun SilentMusicVideoBackground(
     videoUrl: String,
