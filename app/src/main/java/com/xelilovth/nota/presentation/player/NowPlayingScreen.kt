@@ -5,12 +5,17 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -112,6 +117,7 @@ import com.xelilovth.nota.ui.components.GlassSurface
 import com.xelilovth.nota.ui.components.OfflineDownloadDialog
 import com.xelilovth.nota.ui.components.TrackArtwork
 import com.xelilovth.nota.ui.components.formatDuration
+import com.xelilovth.nota.ui.theme.AppColors
 import com.xelilovth.nota.ui.theme.AppDimens
 import com.xelilovth.nota.ui.theme.LocalGlassColors
 import com.xelilovth.nota.ui.theme.LocalHazeState
@@ -472,6 +478,7 @@ fun NowPlayingScreen(
 
                 CircularArcPlayerArt(
                     track = state.track,
+                    isPlaying = state.isPlaying,
                     progress = displayProgress,
                     enabled = duration > 0L,
                     onProgressChange = { next ->
@@ -1150,6 +1157,7 @@ fun NowPlayingScreen(
 @Composable
 private fun CircularArcPlayerArt(
     track: Track?,
+    isPlaying: Boolean,
     progress: Float,
     enabled: Boolean,
     onProgressChange: (Float) -> Unit,
@@ -1171,6 +1179,16 @@ private fun CircularArcPlayerArt(
     val currentOnProgressChange by rememberUpdatedState(onProgressChange)
     val currentOnSeekFinish by rememberUpdatedState(onSeekFinish)
     val currentOnSeekCancel by rememberUpdatedState(onSeekCancel)
+    val artworkScale by animateFloatAsState(
+        targetValue = if (isPlaying) 1f else 0.95f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+        label = "artwork_pause_scale",
+    )
+    val haloAlpha by animateFloatAsState(
+        targetValue = if (isPlaying) 0.28f else 0f,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 220f),
+        label = "artwork_halo_alpha",
+    )
 
     Box(
         modifier = modifier
@@ -1229,6 +1247,18 @@ private fun CircularArcPlayerArt(
             val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
             val arcSize = Size(diameter, diameter)
 
+            if (haloAlpha > 0.01f) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(AppColors.AccentGlow.copy(alpha = haloAlpha), Color.Transparent),
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        radius = diameter * 0.54f,
+                    ),
+                    radius = diameter * 0.54f,
+                    center = Offset(size.width / 2f, size.height / 2f),
+                )
+            }
+
             drawArc(
                 color = trackColor,
                 startAngle = ARC_START_ANGLE,
@@ -1265,7 +1295,13 @@ private fun CircularArcPlayerArt(
         }
 
         Surface(
-            modifier = Modifier.fillMaxSize().padding(AppDimens.CircularSeekbarRingGap + AppDimens.CircularSeekbarThumbRadius),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(AppDimens.CircularSeekbarRingGap + AppDimens.CircularSeekbarThumbRadius)
+                .graphicsLayer(
+                    scaleX = artworkScale,
+                    scaleY = artworkScale,
+                ),
             shape = CircleShape,
             border = BorderStroke(AppDimens.BorderWidth, MaterialTheme.colorScheme.outline),
             color = MaterialTheme.colorScheme.surfaceVariant,

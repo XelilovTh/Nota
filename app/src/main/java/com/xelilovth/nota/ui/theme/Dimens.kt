@@ -73,6 +73,7 @@ object AppDimens {
     val LyricsSwipeTravel = 6.dp
     val LyricsLoadingSpinnerSize = 28.dp
     val LyricsEmptyIconSize = 42.dp
+    val LyricsEmptyLottieSize = 148.dp
     val LyricsToolbarIconSize = 20.dp
     val LyricsToolbarButtonSize = 36.dp
     val LyricsWordFontSize = 20.sp
@@ -92,4 +93,11 @@ object AppDimens {
     val SwipeDismissThreshold = 140.dp
     val AmbientArtworkBlur = 48.dp
     val SheetMaxHeight = 560.dp
+
+    val QuickTileSize = 46.dp
+    val QuickTileCornerRadius = 14.dp
+    val QuickTileIconSize = 26.dp
+    val QuickTileEqBarWidth = 3.5.dp
+    val QuickTileEqHeight = 20.dp
+    val QuickTileEqGap = 3.dp
 }

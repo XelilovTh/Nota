@@ -1,5 +1,8 @@
 # NewPipeExtractor
 -keep class org.schabi.newpipe.extractor.timeago.patterns.** { *; }
+-keep class org.schabi.newpipe.extractor.playlist.** { *; }
+-keep class org.schabi.newpipe.extractor.stream.** { *; }
+-keep class org.schabi.newpipe.extractor.services.youtube.** { *; }
 -dontwarn org.schabi.newpipe.extractor.**
 
 # Mozilla Rhino JS engine (used by NewPipeExtractor)

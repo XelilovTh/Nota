@@ -41,6 +41,14 @@ object AppColors {
     val OnImageVariant = Color(0xCCFFFFFF)
     val ImageScrimTop = Color(0x00000000)
     val ImageScrimBottom = Color(0xC7000000)
+
+    /** Windows Nota Liquid Glass accent pair (--accent / --accent2). */
+    val AccentPrimary = Color(0xFF9AA4FF)
+    val AccentSecondary = Color(0xFFC39BFF)
+    val AccentGlow = Color(0x579AA4FF)
+    val AccentSubtleBg = Color(0x229AA4FF)
+    val VinylDiscFill = Color(0x24FFFFFF)
+    val VinylGroove = Color(0x14FFFFFF)
 }
 
 @Immutable
@@ -66,39 +74,39 @@ data class GlassColors(
 )
 
 val LightGlassColors = GlassColors(
-    surfaceTint = Color(0x99FFFFFF),
-    surfaceElevatedTint = Color(0xDBFFFFFF),
-    surfaceSubtleTint = Color(0x66F5F5F5),
-    sheetBackground = Color(0xFFFAFAFA),
-    sheetScrim = Color(0x4D000000),
-    borderHighlight = Color(0xFFFFFFFF),
-    borderEdge = Color(0x2E000000),
-    ambientOrbPrimary = Color(0x2E111111),
-    ambientOrbSecondary = Color(0x1A555555),
+    surfaceTint = Color(0x8CFFFFFF),
+    surfaceElevatedTint = Color(0x99FFFFFF),
+    surfaceSubtleTint = Color(0x57FFFFFF),
+    sheetBackground = Color(0xFFF4F4F7),
+    sheetScrim = Color(0x4714141E),
+    borderHighlight = Color(0xF2FFFFFF),
+    borderEdge = Color(0x1A000000),
+    ambientOrbPrimary = Color(0x2E9AA4FF),
+    ambientOrbSecondary = Color(0x22C39BFF),
     liquidLensFill = Color(0xD9FFFFFF),
     liquidLensRimBright = Color(0xFFFFFFFF),
     liquidLensRimSoft = Color(0x26000000),
     subtleRowBorder = true,
-    sheenTop = Color(0x8CFFFFFF),
-    sheenSubtleTop = Color(0x4DFFFFFF),
-    borderBottomRim = Color(0x3D000000),
+    sheenTop = Color(0xCCFFFFFF),
+    sheenSubtleTop = Color(0x66FFFFFF),
+    borderBottomRim = Color(0x24000000),
 )
 
 val DarkGlassColors = GlassColors(
-    surfaceTint = Color(0x66222222),
-    surfaceElevatedTint = Color(0xB8181818),
-    surfaceSubtleTint = Color(0x471E1E1E),
-    sheetBackground = Color(0xFF161616),
-    sheetScrim = Color(0x85000000),
-    borderHighlight = Color(0x33FFFFFF),
-    borderEdge = Color(0x08FFFFFF),
-    ambientOrbPrimary = Color(0x26FFFFFF),
-    ambientOrbSecondary = Color(0x18A8A8A8),
+    surfaceTint = Color(0x0EFFFFFF),
+    surfaceElevatedTint = Color(0xB81E1E26),
+    surfaceSubtleTint = Color(0x09FFFFFF),
+    sheetBackground = Color(0xFF141418),
+    sheetScrim = Color(0x80000000),
+    borderHighlight = Color(0x57FFFFFF),
+    borderEdge = Color(0x1AFFFFFF),
+    ambientOrbPrimary = Color(0x389AA4FF),
+    ambientOrbSecondary = Color(0x28C39BFF),
     liquidLensFill = Color(0x2EFFFFFF),
-    liquidLensRimBright = Color(0x38FFFFFF),
-    liquidLensRimSoft = Color(0x08FFFFFF),
+    liquidLensRimBright = Color(0x40FFFFFF),
+    liquidLensRimSoft = Color(0x12FFFFFF),
     subtleRowBorder = false,
-    sheenTop = Color(0x17FFFFFF),
+    sheenTop = Color(0x1AFFFFFF),
     sheenSubtleTop = Color(0x0DFFFFFF),
-    borderBottomRim = Color(0x14FFFFFF),
+    borderBottomRim = Color(0x1AFFFFFF),
 )

@@ -71,6 +71,8 @@ import com.xelilovth.nota.presentation.AppRoute
 import com.xelilovth.nota.presentation.navigateSingle
 import com.xelilovth.nota.presentation.library.LibraryViewModel
 import com.xelilovth.nota.ui.components.GlassSurface
+import com.xelilovth.nota.ui.components.QuickTileArt
+import com.xelilovth.nota.ui.components.QuickTileKind
 import com.xelilovth.nota.ui.components.TrackArtwork
 import com.xelilovth.nota.ui.components.formatDuration
 import com.xelilovth.nota.ui.theme.AppDimens
@@ -228,7 +230,15 @@ fun HomeScreen(
             }
         } else {
             if (recentlyPlayed.isNotEmpty()) {
-                item { SectionHeading("Recently Played") }
+                item {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(AppDimens.SectionSpacing),
+                    ) {
+                        QuickTileArt(kind = QuickTileKind.RECENT)
+                        SectionHeading("Recently Played")
+                    }
+                }
                 items(recentlyPlayed, key = { "recent:${it.id}" }, contentType = { "track" }) { track ->
                     CompactTrackRow(
                         track = track,
@@ -256,6 +266,7 @@ fun HomeScreen(
                     CollapsibleHomeCollectionCard(
                         title = "Favorites",
                         subtitle = "${favoriteTracks.size} $unit",
+                        tileKind = QuickTileKind.FAVORITES,
                         tracks = favoriteTracks,
                         expanded = favoritesExpanded,
                         onToggleExpand = { favoritesExpanded = !favoritesExpanded },
@@ -275,6 +286,7 @@ fun HomeScreen(
                     CollapsibleHomeCollectionCard(
                         title = "Most Played",
                         subtitle = "Top ${mostPlayedTracks.size}",
+                        tileKind = QuickTileKind.MOST_PLAYED,
                         tracks = mostPlayedTracks,
                         expanded = mostPlayedExpanded,
                         onToggleExpand = { mostPlayedExpanded = !mostPlayedExpanded },
@@ -298,6 +310,7 @@ fun HomeScreen(
 private fun CollapsibleHomeCollectionCard(
     title: String,
     subtitle: String,
+    tileKind: QuickTileKind,
     tracks: List<Track>,
     expanded: Boolean,
     onToggleExpand: () -> Unit,
@@ -333,8 +346,9 @@ private fun CollapsibleHomeCollectionCard(
                         .weight(1f)
                         .then(if (canExpand) Modifier.clickable(onClick = onToggleExpand) else Modifier),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
+                    horizontalArrangement = Arrangement.spacedBy(AppDimens.SectionSpacing),
                 ) {
+                    QuickTileArt(kind = tileKind)
                     Column {
                         Text(title, style = MaterialTheme.typography.titleLarge)
                         Text(

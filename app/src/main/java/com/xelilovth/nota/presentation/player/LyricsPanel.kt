@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -68,6 +70,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.window.Dialog
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.rememberLottieComposition
 import com.xelilovth.nota.R
 import com.xelilovth.nota.domain.model.LyricLine
 import com.xelilovth.nota.domain.model.LyricsSyncType
@@ -460,6 +466,19 @@ private fun LoadingLyrics() {
     }
 }
 
+private val EMPTY_LYRICS_SCENES = listOf(
+    "empty_lyrics/pepe-music.json",
+    "empty_lyrics/black-rainbow-cat.json",
+    "empty_lyrics/morty-dance.json",
+    "empty_lyrics/pulp-fiction-cat.json",
+    "empty_lyrics/among-us.json",
+    "empty_lyrics/dancing-pallbearers.json",
+    "empty_lyrics/dark-knight.json",
+    "empty_lyrics/detective-search.json",
+    "empty_lyrics/searching.json",
+    "empty_lyrics/snake-ladder.json",
+)
+
 @Composable
 private fun EmptyLyrics(
     titleRes: Int,
@@ -469,6 +488,11 @@ private fun EmptyLyrics(
     onGenerateWithGemini: (() -> Unit)?,
     onFetchOnlineLyrics: (() -> Unit)?,
 ) {
+    var sceneIndex by remember { mutableIntStateOf((0 until EMPTY_LYRICS_SCENES.size).random()) }
+    val composition by rememberLottieComposition(
+        LottieCompositionSpec.Asset(EMPTY_LYRICS_SCENES[sceneIndex]),
+    )
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -476,13 +500,32 @@ private fun EmptyLyrics(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            Icons.Outlined.MusicNote,
-            contentDescription = null,
-            modifier = Modifier.size(AppDimens.LyricsEmptyIconSize),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-        )
-        Spacer(Modifier.height(AppDimens.SectionSpacing))
+        Box(
+            modifier = Modifier
+                .size(AppDimens.LyricsEmptyLottieSize)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { sceneIndex = (sceneIndex + 1) % EMPTY_LYRICS_SCENES.size },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (composition != null) {
+                LottieAnimation(
+                    composition = composition,
+                    iterations = LottieConstants.IterateForever,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    Icons.Outlined.MusicNote,
+                    contentDescription = null,
+                    modifier = Modifier.size(AppDimens.LyricsEmptyIconSize),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                )
+            }
+        }
+        Spacer(Modifier.height(AppDimens.ElementSpacing))
         Text(stringResource(titleRes), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(AppDimens.ElementSpacing))
         Text(

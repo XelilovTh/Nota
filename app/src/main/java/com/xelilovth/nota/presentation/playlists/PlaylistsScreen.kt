@@ -56,6 +56,8 @@ import com.xelilovth.nota.domain.model.Track
 import com.xelilovth.nota.domain.model.groupTracksIntoPlaylists
 import com.xelilovth.nota.ui.components.GlassDropdownMenu
 import com.xelilovth.nota.ui.components.GlassSurface
+import com.xelilovth.nota.ui.components.QuickTileArt
+import com.xelilovth.nota.ui.components.QuickTileKind
 import com.xelilovth.nota.ui.components.TrackArtwork
 import com.xelilovth.nota.ui.theme.AppDimens
 import com.xelilovth.nota.ui.theme.LocalBottomContentPadding
@@ -187,14 +189,14 @@ fun PlaylistsScreen(
                     modifier = Modifier.weight(1f),
                     title = "Favorites",
                     subtitle = formatTrackCount(favoriteTracks.size),
-                    icon = if (favoriteTracks.isNotEmpty()) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                    tileKind = QuickTileKind.FAVORITES,
                     onClick = { onOpenPlaylist("smart:favorites") },
                 )
                 SmartCollectionCard(
                     modifier = Modifier.weight(1f),
                     title = "Most Played",
                     subtitle = formatTrackCount(mostPlayedTracks.size),
-                    icon = Icons.Outlined.GraphicEq,
+                    tileKind = QuickTileKind.MOST_PLAYED,
                     onClick = { onOpenPlaylist("smart:most_played") },
                 )
             }
@@ -467,7 +469,7 @@ private fun SmartCollectionCard(
     modifier: Modifier = Modifier,
     title: String,
     subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tileKind: QuickTileKind,
     onClick: () -> Unit,
 ) {
     GlassSurface(
@@ -481,12 +483,7 @@ private fun SmartCollectionCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(AppDimens.IconSizeMedium),
-            )
+            QuickTileArt(kind = tileKind)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     title,

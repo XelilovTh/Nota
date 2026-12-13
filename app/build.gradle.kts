@@ -111,6 +111,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.hilt.android)
     implementation(libs.hilt.navigation.compose)
+    implementation(libs.lottie.compose)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     implementation(libs.haze)

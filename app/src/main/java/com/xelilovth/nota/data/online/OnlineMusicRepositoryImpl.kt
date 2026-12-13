@@ -788,7 +788,8 @@ class OnlineMusicRepositoryImpl @Inject constructor(
                 val id = match.groupValues[1].ifEmpty { match.groupValues[2] }
                 if (id.isNotBlank()) return ParsedPlaylistLink.Spotify(id)
             }
-            val uri = runCatching { URI(trimmed) }.getOrNull() ?: return null
+            val normalized = if ("://" in trimmed) trimmed else "https://$trimmed"
+            val uri = runCatching { URI(normalized) }.getOrNull() ?: return null
             val host = uri.host?.lowercase() ?: return null
             val isYouTubeHost = host == "youtube.com" ||
                 host.endsWith(".youtube.com") ||
