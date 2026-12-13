@@ -139,9 +139,6 @@ fun PlaylistsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = { showCreateMenu = true }) {
-                    Icon(Icons.Filled.Add, contentDescription = "Create playlist or album")
-                }
             }
         }
 
@@ -154,10 +151,7 @@ fun PlaylistsScreen(
                     modifier = Modifier.weight(1f),
                     shape = CircleShape,
                     subtle = false,
-                    onClick = {
-                        createType = PlaylistCollectionType.PLAYLIST
-                        showCreateDialog = true
-                    },
+                    onClick = { showCreateMenu = true },
                 ) {
                     Row(
                         modifier = Modifier

@@ -144,7 +144,7 @@ fun HomeScreen(
                 Column {
                     Text("Nota", style = MaterialTheme.typography.headlineMedium)
                     Text(
-                        if (tracks.isEmpty()) "Local audio" else "${tracks.size} tracks",
+                        if (tracks.isEmpty()) "Local audio" else "${tracks.size} ${if (tracks.size == 1) "track" else "tracks"}",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )
