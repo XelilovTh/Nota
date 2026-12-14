@@ -183,15 +183,22 @@ fun BreathingAmbientBackground(
     // Online tracks have no local file to read a thumbnail from; in colourful mode their cover URL is used,
     // otherwise the colourful option would do nothing for streamed music. The monochrome default is unchanged.
     val remoteUrl = artworkUrl.takeIf { colorful }
-    var artworkBitmap by remember(trackId, trackUri, remoteUrl) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(trackId, trackUri, remoteUrl) {
+    var artworkBitmap by remember(trackId, trackUri, remoteUrl, colorful) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(trackId, trackUri, remoteUrl, colorful) {
         if (trackUri == null) {
             artworkBitmap = null
             return@LaunchedEffect
         }
         artworkBitmap = withContext(Dispatchers.IO) {
-            (loadSmallArtworkThumbnail(context, trackUri) ?: remoteUrl?.let(::loadRemoteArtwork))
-                ?.asImageBitmap()
+            val source = loadSmallArtworkThumbnail(context, trackUri) ?: remoteUrl?.let(::loadRemoteArtwork)
+            // Colourful: shrink the cover to a few pixels and let smooth upscaling turn it into soft colour
+            // fields (like the Windows mesh gradient) - no blur pass, so no extra GPU cost while scrolling.
+            val shown = if (colorful && source != null) {
+                Bitmap.createScaledBitmap(source, COLORFUL_MESH_SIZE, COLORFUL_MESH_SIZE, true)
+            } else {
+                source
+            }
+            shown?.asImageBitmap()
         }
     }
 
@@ -226,7 +233,7 @@ fun BreathingAmbientBackground(
                 contentScale = ContentScale.Crop,
                 colorFilter = artworkFilter,
                 alpha = baseAlpha,
-                filterQuality = FilterQuality.Medium,
+                filterQuality = if (colorful) FilterQuality.High else FilterQuality.Medium,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
@@ -695,3 +702,4 @@ fun Modifier.verticalEdgeFade(edgeHeight: Dp): Modifier = this
     }
 
 private const val COLORFUL_SATURATION = 1.35f
+private const val COLORFUL_MESH_SIZE = 12
