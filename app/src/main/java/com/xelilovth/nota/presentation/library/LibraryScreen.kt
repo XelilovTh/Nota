@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,6 +23,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.filled.Check
@@ -48,12 +52,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
@@ -96,6 +102,9 @@ fun LibraryScreen(
     var editTargetTrack by remember { mutableStateOf<Track?>(null) }
     var deleteTargetTrack by remember { mutableStateOf<Track?>(null) }
     var pendingDeleteTrackId by remember { mutableStateOf<Long?>(null) }
+    var libraryView by rememberSaveable { mutableStateOf(LibraryView.SONGS) }
+    var openGroupKey by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(enabled = openGroupKey != null) { openGroupKey = null }
 
     val deleteLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
@@ -111,8 +120,17 @@ fun LibraryScreen(
             LibrarySort.TITLE -> tracks.sortedWith(compareBy<Track, String>(localeCollator) { it.title })
             LibrarySort.ARTIST -> tracks.sortedWith(compareBy<Track, String>(localeCollator) { it.artist })
             LibrarySort.DURATION -> tracks.sortedByDescending { it.durationMs }
+            LibrarySort.DATE_ADDED -> tracks.sortedByDescending { it.dateAddedMs }
         }
     }
+    val groups = remember(tracks, libraryView) {
+        when (libraryView) {
+            LibraryView.SONGS -> emptyList()
+            LibraryView.ALBUMS -> groupByAlbum(tracks)
+            LibraryView.ARTISTS -> groupByArtist(tracks)
+        }
+    }
+    val openGroup = groups.firstOrNull { it.key == openGroupKey }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasPermission = granted
@@ -150,9 +168,6 @@ fun LibraryScreen(
             }
             else -> {
                 val listState = rememberLazyListState()
-                val onPlayTrack: (Track) -> Unit = remember(viewModel, sortedTracks, onPlayWithNotificationPermission) {
-                    { track -> onPlayWithNotificationPermission { viewModel.onTrackSelected(track, sortedTracks) } }
-                }
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
@@ -173,7 +188,11 @@ fun LibraryScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Library", style = MaterialTheme.typography.headlineMedium)
                                 Text(
-                                    "${sortedTracks.size} tracks",
+                                    when (libraryView) {
+                                        LibraryView.SONGS -> "${sortedTracks.size} tracks"
+                                        LibraryView.ALBUMS -> if (groups.size == 1) "1 album" else "${groups.size} albums"
+                                        LibraryView.ARTISTS -> if (groups.size == 1) "1 artist" else "${groups.size} artists"
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -184,7 +203,7 @@ fun LibraryScreen(
                                 ) {
                                     Icon(Icons.Filled.Shuffle, contentDescription = "Shuffle library")
                                 }
-                                Box {
+                                if (libraryView == LibraryView.SONGS) Box {
                                     IconButton(onClick = { sortMenuExpanded = true }) {
                                         Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = "Sort")
                                     }
@@ -230,6 +249,18 @@ fun LibraryScreen(
                                                 sortMenuExpanded = false
                                             },
                                         )
+                                        DropdownMenuItem(
+                                            text = { Text("Date added") },
+                                            trailingIcon = {
+                                                if (sortOrder == LibrarySort.DATE_ADDED) {
+                                                    Icon(Icons.Filled.Check, contentDescription = "Selected")
+                                                }
+                                            },
+                                            onClick = {
+                                                viewModel.setSortOrder(LibrarySort.DATE_ADDED)
+                                                sortMenuExpanded = false
+                                            },
+                                        )
                                     }
                                 }
                                 IconButton(onClick = viewModel::scan, enabled = !isScanning) {
@@ -238,12 +269,50 @@ fun LibraryScreen(
                             }
                         }
                     }
-                    items(sortedTracks, key = Track::id, contentType = { "track" }) { track ->
+                    item(key = "library_views") {
+                        LibraryViewSwitch(
+                            selected = libraryView,
+                            onSelect = { view ->
+                                libraryView = view
+                                openGroupKey = null
+                            },
+                        )
+                    }
+                    val visibleTracks = when {
+                        libraryView == LibraryView.SONGS -> sortedTracks
+                        openGroup != null -> openGroup.tracks
+                        else -> emptyList()
+                    }
+                    if (openGroup != null) {
+                        item(key = "group_header:${openGroup.key}") {
+                            LibraryGroupHeader(
+                                group = openGroup,
+                                onBack = { openGroupKey = null },
+                                onPlayAll = {
+                                    onPlayWithNotificationPermission {
+                                        viewModel.onTrackSelected(openGroup.tracks.first(), openGroup.tracks)
+                                    }
+                                },
+                                onShuffle = { onPlayWithNotificationPermission { viewModel.playShuffled(openGroup.tracks) } },
+                            )
+                        }
+                    } else if (libraryView != LibraryView.SONGS) {
+                        items(groups, key = { it.key }, contentType = { "group" }) { group ->
+                            LibraryGroupRow(
+                                group = group,
+                                roundCover = libraryView == LibraryView.ARTISTS,
+                                onOpen = { openGroupKey = group.key },
+                            )
+                        }
+                    }
+                    items(visibleTracks, key = Track::id, contentType = { "track" }) { track ->
                         TrackRow(
                             track = track,
                             isCurrent = track.id == activeTrackId,
                             isPlaying = track.id == activeTrackId && isPlaying,
-                            onPlay = { onPlayTrack(track) },
+                            onPlay = {
+                                onPlayWithNotificationPermission { viewModel.onTrackSelected(track, visibleTracks) }
+                            },
                             onAddToPlaylist = { playlistTargetTrack = track },
                             onEditInfo = { editTargetTrack = track },
                             onDeleteFromDevice = { deleteTargetTrack = track },
@@ -576,6 +645,117 @@ private fun CenteredMessage(content: @Composable ColumnScope.() -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
                 content = content,
             )
+        }
+    }
+}
+
+@Composable
+private fun LibraryViewSwitch(selected: LibraryView, onSelect: (LibraryView) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = AppDimens.ElementSpacing),
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
+    ) {
+        LibraryView.entries.forEach { view ->
+            val isSelected = view == selected
+            GlassSurface(
+                modifier = Modifier.weight(1f),
+                shape = CircleShape,
+                subtle = !isSelected,
+                onClick = { onSelect(view) },
+            ) {
+                Text(
+                    text = view.label,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = AppDimens.RowVerticalPadding),
+                    style = MaterialTheme.typography.labelLarge,
+                    textAlign = TextAlign.Center,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryGroupRow(group: LibraryGroup, roundCover: Boolean, onOpen: () -> Unit) {
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        subtle = true,
+        onClick = onOpen,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppDimens.CardPadding, vertical = AppDimens.RowVerticalPadding),
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.SectionSpacing),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TrackArtwork(
+                trackId = group.cover.id,
+                trackUri = group.cover.uri,
+                artworkUrl = group.cover.artworkUrl,
+                modifier = Modifier.size(AppDimens.ArtworkSmallSize),
+                shape = if (roundCover) CircleShape else MaterialTheme.shapes.small,
+                title = group.title,
+                artist = group.cover.artist,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    group.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    group.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryGroupHeader(
+    group: LibraryGroup,
+    onBack: () -> Unit,
+    onPlayAll: () -> Unit,
+    onShuffle: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = AppDimens.ElementSpacing),
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.ElementSpacing),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                group.title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                group.subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = onShuffle) {
+            Icon(Icons.Filled.Shuffle, contentDescription = "Shuffle ${group.title}")
+        }
+        IconButton(onClick = onPlayAll) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = "Play ${group.title}")
         }
     }
 }

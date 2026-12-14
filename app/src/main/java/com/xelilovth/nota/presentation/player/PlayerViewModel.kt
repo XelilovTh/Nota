@@ -1,8 +1,11 @@
 package com.xelilovth.nota.presentation.player
 
+import com.xelilovth.nota.data.media.AudioEqualizerAnalyzer
 import androidx.lifecycle.ViewModel
 import com.xelilovth.nota.domain.model.AppSettings
 import com.xelilovth.nota.domain.model.DeleteTrackResult
+import com.xelilovth.nota.domain.model.LyricsSize
+import com.xelilovth.nota.domain.model.LyricsTheme
 import com.xelilovth.nota.domain.model.OfflineStorageLocation
 import com.xelilovth.nota.domain.model.PlaybackState
 import com.xelilovth.nota.domain.model.PlaylistCollectionType
@@ -33,7 +36,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-enum class AiLyricsProvider { GEMINI, GROQ }
+/** HYBRID = Gemini text + Groq Whisper word timings (needs both keys). */
+enum class AiLyricsProvider { GEMINI, GROQ, HYBRID }
 
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
@@ -161,6 +165,13 @@ class PlayerViewModel @Inject constructor(
 
     fun setVinylMode(enabled: Boolean) = settingsRepository.setVinylMode(enabled)
 
+    /** Bass energy of the audio now playing (0.12..1), for the cover halo. */
+    fun bassLevel(): Float = AudioEqualizerAnalyzer.bassLevel()
+
+    fun setLyricsTheme(theme: LyricsTheme) = settingsRepository.setLyricsTheme(theme)
+
+    fun setLyricsSize(size: LyricsSize) = settingsRepository.setLyricsSize(size)
+
     fun loadLyrics(track: Track) {
         val current = _lyricsState.value
         if (current.trackId == track.id && (current.isLoading || current.lyrics != null || current.notFound)) return
@@ -235,12 +246,20 @@ class PlayerViewModel @Inject constructor(
         } else {
             groqApiKey.value.trim()
         }
-        val primaryKey = if (preferredProvider == AiLyricsProvider.GEMINI) geminiKey else groqKey
-        if (primaryKey.isBlank()) {
+        val missingKey = when (preferredProvider) {
+            AiLyricsProvider.GEMINI -> if (geminiKey.isBlank()) "Gemini API key is required" else null
+            AiLyricsProvider.GROQ -> if (groqKey.isBlank()) "Groq API key is required" else null
+            AiLyricsProvider.HYBRID -> if (geminiKey.isBlank() || groqKey.isBlank()) {
+                "Hybrid needs both a Gemini and a Groq API key"
+            } else {
+                null
+            }
+        }
+        if (missingKey != null) {
             _lyricsState.value = _lyricsState.value.copy(
                 trackId = track.id,
                 isLoading = false,
-                errorMessage = "${if (preferredProvider == AiLyricsProvider.GEMINI) "Gemini" else "Groq"} API key is required",
+                errorMessage = missingKey,
             )
             return
         }
@@ -257,6 +276,7 @@ class PlayerViewModel @Inject constructor(
                 when (preferredProvider) {
                     AiLyricsProvider.GEMINI -> lyricsRepository.generateLyricsWithGemini(targetTrack, geminiKey)
                     AiLyricsProvider.GROQ -> lyricsRepository.generateLyricsWithGroq(targetTrack, groqKey)
+                    AiLyricsProvider.HYBRID -> lyricsRepository.generateLyricsHybrid(targetTrack, geminiKey, groqKey)
                 }
             }.getOrNull()
 
@@ -272,6 +292,8 @@ class PlayerViewModel @Inject constructor(
                     } else {
                         null
                     }
+                    // The hybrid call already falls back to Whisper, then Gemini, from the same two requests.
+                    AiLyricsProvider.HYBRID -> null
                 }
             } else {
                 null

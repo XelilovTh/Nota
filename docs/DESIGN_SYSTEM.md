@@ -35,3 +35,8 @@ Never hardcode `.dp`, `.sp`, or `Color(...)` in screens or components.
 - **Play/Pause Row**: Anchored at `AppDimens.PlayerControlsBottomSpacing` (`44.dp`) above the `Queue` / `Sleep Timer` row. Expanding or collapsing lyrics must **never** shift the Play/Pause row vertically.
 - **Circular Arc Seekbar (`CircularArcPlayerArt`)**: Seek gestures are restricted to the circular progress arc ring; dragging the album art image itself does not seek.
 - **Lyrics Controls**: Offset `-`/`+`, Translate (`文A` tap to toggle, long-press to pick language via `GlassDialog`), Delete (with `GlassDialog` confirmation), Import `.lrc`, and Gemini Transcribe (when lyrics are missing or requested).
+- **Lyrics style** (lyrics `⋮` > Lyrics style, `LyricsStyleDialog` + `LyricsLook`): Classic, Neon glow, Serif book, Minimal light (no depth blur/scale), Bold caps; size Small/Medium/Large (`LyricsSize.scale`). Saved in `AppSettings.lyricsTheme` / `lyricsSize`.
+- **Focus mode**: while playing, the scrubber and control pill dim to 60% after 3 s idle (`FOCUS_CONTROLS_*`); any touch restores them. They stay tappable.
+- **Vinyl mode** (player `⋮`, `AppSettings.vinylMode`): the round cover spins once per 18 s while playing (pauses in place), with grooves, spindle and a fixed sheen (`VinylOverlay`).
+- **Favourite feedback**: `FavoriteIcon` pops the heart and bursts six accent dots when a track becomes a favourite (Now Playing, Home rows).
+- **Artwork**: remote covers retry after 1.2 s / 2.4 s; tracks without art get a monochrome generated cover with the title's first letter (`generatedCoverColors`).

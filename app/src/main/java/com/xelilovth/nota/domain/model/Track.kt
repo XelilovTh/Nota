@@ -14,4 +14,6 @@ data class Track(
     val isOnline: Boolean = false,
     val onlineId: String? = null,
     val artworkUrl: String? = null,
+    /** MediaStore DATE_ADDED in ms (local files only, 0 when unknown); drives Home > Recently added. */
+    val dateAddedMs: Long = 0L,
 )

@@ -6,6 +6,21 @@ enum class ThemeMode {
     DARK,
 }
 
+/** Lyric styles from Nota for Windows (lyrics menu > Style). */
+enum class LyricsTheme(val label: String) {
+    CLASSIC("Classic"),
+    NEON("Neon glow"),
+    SERIF("Serif book"),
+    MINIMAL("Minimal light"),
+    CAPS("Bold caps"),
+}
+
+enum class LyricsSize(val label: String, val scale: Float) {
+    SMALL("Small", 0.82f),
+    MEDIUM("Medium", 1f),
+    LARGE("Large", 1.22f),
+}
+
 enum class OfflineStorageLocation {
     APP_INTERNAL,
     PUBLIC_MUSIC,
@@ -27,6 +42,10 @@ data class AppSettings(
     val normalizeVolume: Boolean = false,
     /** Now Playing cover spins like a record (ported from Nota for Windows). */
     val vinylMode: Boolean = false,
+    val lyricsTheme: LyricsTheme = LyricsTheme.CLASSIC,
+    val lyricsSize: LyricsSize = LyricsSize.MEDIUM,
+    /** Background tinted by the cover's colours (Nota for Windows mesh); off keeps the monochrome look. */
+    val colorfulBackground: Boolean = false,
 ) {
     companion object {
         val EQ_FREQUENCIES_HZ = listOf(31, 62, 125, 250, 500, 1_000, 2_000, 4_000, 8_000, 16_000)

@@ -7,6 +7,7 @@ enum class LyricsSource(val label: String) {
     LOCAL_FILE("Local .lrc"),
     GEMINI("Gemini AI"),
     GROQ("Groq Whisper"),
+    HYBRID("Gemini + Whisper"),
 }
 
 enum class LyricsSyncType {

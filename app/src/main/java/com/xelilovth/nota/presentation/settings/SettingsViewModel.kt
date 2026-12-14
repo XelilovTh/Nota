@@ -60,6 +60,8 @@ class SettingsViewModel @Inject constructor(
 
     fun setWidgetAnimationEnabled(enabled: Boolean) = settingsRepository.setWidgetAnimationEnabled(enabled)
 
+    fun setColorfulBackground(enabled: Boolean) = settingsRepository.setColorfulBackground(enabled)
+
     fun setEqEnabled(enabled: Boolean) = settingsRepository.setEqEnabled(enabled)
 
     fun setEqPreset(preset: String, bandsDb: List<Float>) = settingsRepository.setEqBands(preset, bandsDb)

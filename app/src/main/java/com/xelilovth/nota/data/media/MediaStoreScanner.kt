@@ -30,6 +30,7 @@ class MediaStoreScanner @Inject constructor(
                 val artistColumn = result.getColumnIndex(MediaStore.Audio.Media.ARTIST)
                 val albumColumn = result.getColumnIndex(MediaStore.Audio.Media.ALBUM)
                 val durationColumn = result.getColumnIndex(MediaStore.Audio.Media.DURATION)
+                val dateAddedColumn = result.getColumnIndex(MediaStore.Audio.Media.DATE_ADDED)
                 val relativePathColumn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     result.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH)
                 } else {
@@ -68,6 +69,8 @@ class MediaStoreScanner @Inject constructor(
                                 album = result.stringOrFallback(albumColumn, "Unknown album"),
                                 durationMs = if (durationColumn >= 0) result.getLong(durationColumn) else 0L,
                                 folder = folder,
+                                // DATE_ADDED is in seconds.
+                                dateAddedMs = if (dateAddedColumn >= 0) result.getLong(dateAddedColumn) * 1_000L else 0L,
                             ),
                         )
                     } while (result.moveToNext())

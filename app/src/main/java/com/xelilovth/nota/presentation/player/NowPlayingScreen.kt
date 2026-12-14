@@ -227,8 +227,8 @@ fun NowPlayingScreen(
     var showEqualizerDialog by remember { mutableStateOf(false) }
     var showAddToPlaylist by remember { mutableStateOf(false) }
     var lyricsFocusMode by remember { mutableStateOf(false) }
-    // Focus mode: like Nota for Windows, the controls fade out after a few idle seconds while music plays;
-    // any touch brings them back (that first touch only wakes them, it does not press a hidden button).
+    // Focus mode: like Nota for Windows, the controls dim after a few idle seconds while music plays
+    // (they stay visible and usable); any touch brings them back to full strength.
     var focusControlsHidden by remember { mutableStateOf(false) }
     var focusWakeTick by remember { mutableIntStateOf(0) }
     LaunchedEffect(lyricsFocusMode, lyricsExpanded, state.isPlaying, focusWakeTick) {
@@ -239,10 +239,10 @@ fun NowPlayingScreen(
         }
     }
     val focusControlsAlpha by animateFloatAsState(
-        targetValue = if (focusControlsHidden) 0f else 1f,
+        targetValue = if (focusControlsHidden) FOCUS_CONTROLS_IDLE_ALPHA else 1f,
+        animationSpec = tween(FOCUS_CONTROLS_FADE_MS),
         label = "focus-controls-alpha",
     )
-    val latestFocusControlsAlpha by rememberUpdatedState(focusControlsAlpha)
     var videoEnabled by remember { mutableStateOf(true) }
     var musicVideoUrl by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(state.track?.id, videoEnabled) {
@@ -558,6 +558,7 @@ fun NowPlayingScreen(
                     track = state.track,
                     isPlaying = state.isPlaying,
                     vinylMode = settings.vinylMode,
+                    bassLevel = viewModel::bassLevel,
                     progress = displayProgress,
                     enabled = duration > 0L,
                     onProgressChange = { next ->
@@ -640,6 +641,9 @@ fun NowPlayingScreen(
                         translationLanguage = translationLanguage,
                         focusMode = lyricsFocusMode,
                         onToggleFocusMode = { lyricsFocusMode = !lyricsFocusMode },
+                        lyricsLook = LyricsLook(theme = settings.lyricsTheme, size = settings.lyricsSize),
+                        onSelectLyricsTheme = viewModel::setLyricsTheme,
+                        onSelectLyricsSize = viewModel::setLyricsSize,
                         onCollapse = {
                             lyricsFocusMode = false
                             lyricsExpanded = false
@@ -685,17 +689,7 @@ fun NowPlayingScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer { alpha = focusControlsAlpha }
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            if (latestFocusControlsAlpha < FOCUS_CONTROLS_TOUCHABLE_ALPHA) {
-                                event.changes.forEach { it.consume() }
-                            }
-                        }
-                    }
-                },
+                .graphicsLayer { alpha = focusControlsAlpha },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
         AnimatedVisibility(visible = lyricsExpanded) {
@@ -1127,10 +1121,14 @@ fun NowPlayingScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    listOf(
-                        Triple(AiLyricsProvider.GEMINI, "Gemini AI", geminiApiKey.isNotBlank()),
-                        Triple(AiLyricsProvider.GROQ, "Groq Whisper", groqApiKey.isNotBlank()),
-                    ).forEach { (provider, label, hasKey) ->
+                    buildList {
+                        // Hybrid needs both keys, so it is offered once both are saved (Nota for Windows default).
+                        if (geminiApiKey.isNotBlank() && groqApiKey.isNotBlank()) {
+                            add(Triple(AiLyricsProvider.HYBRID, "Gemini text + Whisper timing (best)", true))
+                        }
+                        add(Triple(AiLyricsProvider.GEMINI, "Gemini AI", geminiApiKey.isNotBlank()))
+                        add(Triple(AiLyricsProvider.GROQ, "Groq Whisper", groqApiKey.isNotBlank()))
+                    }.forEach { (provider, label, hasKey) ->
                         GlassSurface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = MaterialTheme.shapes.medium,
@@ -1155,7 +1153,7 @@ fun NowPlayingScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(label, style = MaterialTheme.typography.titleMedium)
+                                Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                                 Text(
                                     if (hasKey) "Configured" else "Add API key",
                                     style = MaterialTheme.typography.bodySmall,
@@ -1309,6 +1307,7 @@ private fun CircularArcPlayerArt(
     track: Track?,
     isPlaying: Boolean,
     vinylMode: Boolean,
+    bassLevel: () -> Float,
     progress: Float,
     enabled: Boolean,
     onProgressChange: (Float) -> Unit,
@@ -1340,6 +1339,23 @@ private fun CircularArcPlayerArt(
         animationSpec = spring(dampingRatio = 0.85f, stiffness = 220f),
         label = "artwork_halo_alpha",
     )
+    // Bass-reactive halo (Nota for Windows): low-frequency energy, smoothed, swells the glow behind the cover.
+    // Only the Canvas redraws (the value is read in the draw phase); the loop runs only while playing.
+    val bass = remember { mutableFloatStateOf(0f) }
+    val currentBassLevel by rememberUpdatedState(bassLevel)
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) {
+            bass.floatValue = 0f
+            return@LaunchedEffect
+        }
+        var smoothed = 0f
+        while (true) {
+            val raw = ((currentBassLevel() - BASS_FLOOR) / (1f - BASS_FLOOR)).coerceIn(0f, 1f)
+            smoothed += (raw - smoothed) * BASS_SMOOTHING
+            bass.floatValue = smoothed
+            delay(BASS_FRAME_MS)
+        }
+    }
     // Vinyl mode: the cover turns once every 18 s while playing and stops where it is on pause.
     val vinylRotation = remember { Animatable(0f) }
     LaunchedEffect(vinylMode, isPlaying) {
@@ -1414,14 +1430,17 @@ private fun CircularArcPlayerArt(
             val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
             val arcSize = Size(diameter, diameter)
 
-            if (haloAlpha > 0.01f) {
+            val bassBoost = bass.floatValue
+            val glowAlpha = (haloAlpha + bassBoost * BASS_HALO_ALPHA).coerceAtMost(1f)
+            if (glowAlpha > 0.01f) {
+                val glowRadius = diameter * (0.54f + bassBoost * BASS_HALO_GROWTH)
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(AppColors.AccentGlow.copy(alpha = haloAlpha), Color.Transparent),
+                        colors = listOf(AppColors.AccentGlow.copy(alpha = glowAlpha), Color.Transparent),
                         center = Offset(size.width / 2f, size.height / 2f),
-                        radius = diameter * 0.54f,
+                        radius = glowRadius,
                     ),
-                    radius = diameter * 0.54f,
+                    radius = glowRadius,
                     center = Offset(size.width / 2f, size.height / 2f),
                 )
             }
@@ -1594,6 +1613,12 @@ private fun SilentMusicVideoBackground(
 }
 
 private const val FOCUS_CONTROLS_IDLE_MS = 3_000L
-private const val FOCUS_CONTROLS_TOUCHABLE_ALPHA = 0.5f
+private const val FOCUS_CONTROLS_IDLE_ALPHA = 0.6f
+private const val FOCUS_CONTROLS_FADE_MS = 500
 private const val VINYL_SPIN_DURATION_MS = 18_000
 private const val VINYL_LABEL_FRACTION = 0.09f
+private const val BASS_FLOOR = 0.12f
+private const val BASS_SMOOTHING = 0.3f
+private const val BASS_FRAME_MS = 33L
+private const val BASS_HALO_ALPHA = 0.45f
+private const val BASS_HALO_GROWTH = 0.08f

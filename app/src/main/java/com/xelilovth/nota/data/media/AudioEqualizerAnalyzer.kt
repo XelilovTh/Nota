@@ -118,6 +118,9 @@ object AudioEqualizerAnalyzer : TeeAudioProcessor.AudioBufferSink {
         )
     }
 
+    /** Latest bass energy (0.12..1), read-only: does not disturb the widget's smoothing. */
+    fun bassLevel(): Float = targetLevels[0]
+
     fun nextSmoothedLevels(): FloatArray {
         val targets = targetLevels
         val next = FloatArray(4)

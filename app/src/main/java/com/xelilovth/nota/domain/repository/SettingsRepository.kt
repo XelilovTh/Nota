@@ -1,6 +1,8 @@
 package com.xelilovth.nota.domain.repository
 
 import com.xelilovth.nota.domain.model.AppSettings
+import com.xelilovth.nota.domain.model.LyricsSize
+import com.xelilovth.nota.domain.model.LyricsTheme
 import com.xelilovth.nota.domain.model.OfflineStorageLocation
 import com.xelilovth.nota.domain.model.ThemeMode
 import com.xelilovth.nota.domain.model.TrackMetadataOverride
@@ -30,6 +32,9 @@ interface SettingsRepository {
     fun setEqBands(preset: String, bandsDb: List<Float>) = Unit
     fun setNormalizeVolume(enabled: Boolean) = Unit
     fun setVinylMode(enabled: Boolean) = Unit
+    fun setLyricsTheme(theme: LyricsTheme) = Unit
+    fun setLyricsSize(size: LyricsSize) = Unit
+    fun setColorfulBackground(enabled: Boolean) = Unit
     fun addRecentTrack(trackId: Long)
     fun setGeminiApiKey(key: String) = Unit
     fun setGroqApiKey(key: String) = Unit

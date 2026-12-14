@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -61,6 +62,13 @@ class HomeViewModel @Inject constructor(
             .filter { (durations[it.id] ?: 0L) > 0L }
             .sortedByDescending { durations[it.id] ?: 0L }
             .take(10)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    /** Newest local files first (Nota for Windows "Recently added"). */
+    val recentlyAdded: StateFlow<List<Track>> = tracks.map { libraryTracks ->
+        libraryTracks
+            .filter { !it.isOnline && it.dateAddedMs > 0L }
+            .sortedByDescending { it.dateAddedMs }
+            .take(RECENTLY_ADDED_LIMIT)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val recentlyPlayed: StateFlow<List<Track>> = combine(allKnownTracks, settingsRepository.recentTrackIds) { knownTracks, recentIds ->
         val byId = knownTracks.associateBy(Track::id)
@@ -118,3 +126,5 @@ class HomeViewModel @Inject constructor(
         playTrack(track, queue)
     }
 }
+
+private const val RECENTLY_ADDED_LIMIT = 8

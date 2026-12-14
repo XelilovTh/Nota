@@ -156,6 +156,7 @@ fun BreathingAmbientBackground(
     trackId: Long?,
     trackUri: String?,
     modifier: Modifier = Modifier,
+    colorful: Boolean = false,
 ) {
     val backgroundColor = MaterialTheme.colorScheme.background
     val glassColors = LocalGlassColors.current
@@ -189,8 +190,12 @@ fun BreathingAmbientBackground(
         }
     }
 
-    val grayscaleFilter = remember {
-        ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+    // Monochrome by default; the colourful option (Settings > Appearance) boosts the cover's own colours
+    // instead, like the Nota for Windows mesh background ("richen": saturated, never washed out).
+    val artworkFilter = remember(colorful) {
+        ColorFilter.colorMatrix(
+            ColorMatrix().apply { setToSaturation(if (colorful) COLORFUL_SATURATION else 0f) },
+        )
     }
 
     Box(
@@ -204,12 +209,17 @@ fun BreathingAmbientBackground(
     ) {
         val bitmap = artworkBitmap
         if (bitmap != null) {
-            val baseAlpha = if (isDark) 0.12f else 0.08f
+            val baseAlpha = when {
+                colorful && isDark -> 0.34f
+                colorful -> 0.22f
+                isDark -> 0.12f
+                else -> 0.08f
+            }
             Image(
                 bitmap = bitmap,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                colorFilter = grayscaleFilter,
+                colorFilter = artworkFilter,
                 alpha = baseAlpha,
                 filterQuality = FilterQuality.Medium,
                 modifier = Modifier
@@ -678,3 +688,5 @@ fun Modifier.verticalEdgeFade(edgeHeight: Dp): Modifier = this
             )
         }
     }
+
+private const val COLORFUL_SATURATION = 1.35f

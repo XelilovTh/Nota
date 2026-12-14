@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.Button
@@ -66,15 +67,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import com.xelilovth.nota.domain.model.LyricsSize
+import com.xelilovth.nota.domain.model.LyricsTheme
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.window.Dialog
@@ -115,6 +118,9 @@ internal fun LyricsPanel(
     focusMode: Boolean = false,
     onToggleFocusMode: (() -> Unit)? = null,
     onFetchOnlineLyrics: (() -> Unit)? = null,
+    lyricsLook: LyricsLook = LyricsLook(),
+    onSelectLyricsTheme: ((LyricsTheme) -> Unit)? = null,
+    onSelectLyricsSize: ((LyricsSize) -> Unit)? = null,
 ) {
     val showOffsetControls = state.lyrics != null &&
         !state.lyrics.instrumental &&
@@ -142,6 +148,9 @@ internal fun LyricsPanel(
             onDeleteLyrics = onDeleteLyrics,
             onToggleTranslation = onToggleTranslation,
             onSelectTranslationLanguage = onSelectTranslationLanguage,
+            lyricsLook = lyricsLook,
+            onSelectLyricsTheme = onSelectLyricsTheme,
+            onSelectLyricsSize = onSelectLyricsSize,
         )
 
         when {
@@ -170,6 +179,7 @@ internal fun LyricsPanel(
                 showTranslation = state.showTranslation,
                 isPlaying = isPlaying,
                 onSeekTo = onSeekTo,
+                look = lyricsLook,
             )
         }
     }
@@ -194,9 +204,13 @@ private fun LyricsHeader(
     onDeleteLyrics: () -> Unit,
     onToggleTranslation: () -> Unit,
     onSelectTranslationLanguage: (String) -> Unit,
+    lyricsLook: LyricsLook,
+    onSelectLyricsTheme: ((LyricsTheme) -> Unit)?,
+    onSelectLyricsSize: ((LyricsSize) -> Unit)?,
 ) {
     val haptic = LocalHapticFeedback.current
     var showLanguageMenu by remember { mutableStateOf(false) }
+    var showStyleDialog by remember { mutableStateOf(false) }
     var showLyricsMenu by remember { mutableStateOf(false) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     Row(
@@ -336,6 +350,16 @@ private fun LyricsHeader(
                             }
                         }
                     }
+                    if (onSelectLyricsTheme != null && onSelectLyricsSize != null) {
+                        DropdownMenuItem(
+                            text = { Text("Lyrics style") },
+                            leadingIcon = { Icon(Icons.Outlined.TextFields, contentDescription = null) },
+                            onClick = {
+                                showLyricsMenu = false
+                                showStyleDialog = true
+                            },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.lyrics_import_lrc)) },
                         leadingIcon = { Icon(Icons.Outlined.UploadFile, contentDescription = null) },
@@ -442,6 +466,15 @@ private fun LyricsHeader(
                 }
             }
         }
+    }
+
+    if (showStyleDialog && onSelectLyricsTheme != null && onSelectLyricsSize != null) {
+        LyricsStyleDialog(
+            look = lyricsLook,
+            onSelectTheme = onSelectLyricsTheme,
+            onSelectSize = onSelectLyricsSize,
+            onDismiss = { showStyleDialog = false },
+        )
     }
 
     if (showDeleteConfirmDialog) {
@@ -629,6 +662,7 @@ private fun LyricsContent(
     showTranslation: Boolean,
     @Suppress("UNUSED_PARAMETER") isPlaying: Boolean,
     onSeekTo: (Long) -> Unit,
+    look: LyricsLook,
 ) {
     val lines = lyrics.lines
     val effectivePositionMs = (positionMs + syncOffsetMs).coerceAtLeast(0L)
@@ -727,7 +761,11 @@ private fun LyricsContent(
             }
 
             val lineScale by animateFloatAsState(
-                targetValue = if (isActive || (lyrics.syncType == LyricsSyncType.PLAIN && activeLineIndex < 0)) 1.04f else 0.94f,
+                targetValue = when {
+                    !look.useDepthBlur -> 1f
+                    isActive || (lyrics.syncType == LyricsSyncType.PLAIN && activeLineIndex < 0) -> 1.04f
+                    else -> 0.94f
+                },
                 animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
                 label = "lyric-line-scale",
             )
@@ -735,7 +773,7 @@ private fun LyricsContent(
                 scaleX = lineScale
                 scaleY = lineScale
             }
-            val dofBlurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && activeLineIndex >= 0) {
+            val dofBlurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && activeLineIndex >= 0 && look.useDepthBlur) {
                 val dist = kotlin.math.abs(index - activeLineIndex)
                 when {
                     dist >= 3 -> Modifier.blur(AppDimens.LyricsDofBlurFar)
@@ -758,6 +796,7 @@ private fun LyricsContent(
                     SyncedWordLine(
                         line = line,
                         effectivePositionMs = effectivePositionMs,
+                        look = look,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
@@ -775,20 +814,24 @@ private fun LyricsContent(
                         label = "lyric-line-alpha",
                     )
                     Text(
-                        text = line.text,
+                        text = look.text(line.text),
                         modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
-                        fontSize = when (lyrics.syncType) {
-                            LyricsSyncType.PLAIN -> AppDimens.LyricsPlainFontSize
-                            LyricsSyncType.WORD, LyricsSyncType.LINE -> AppDimens.LyricsWordFontSize
-                        },
-                        lineHeight = AppDimens.LyricsLineHeight,
+                        fontSize = look.scaled(
+                            when (lyrics.syncType) {
+                                LyricsSyncType.PLAIN -> AppDimens.LyricsPlainFontSize
+                                LyricsSyncType.WORD, LyricsSyncType.LINE -> AppDimens.LyricsWordFontSize
+                            },
+                        ),
+                        lineHeight = look.scaled(AppDimens.LyricsLineHeight),
                         textAlign = TextAlign.Center,
-                        fontWeight = when {
-                            isActive && lyrics.syncType == LyricsSyncType.LINE -> FontWeight.Bold
-                            isActive -> FontWeight.SemiBold
-                            else -> FontWeight.Normal
-                        },
+                        fontWeight = look.lineWeight(
+                            active = isActive,
+                            lineSynced = lyrics.syncType == LyricsSyncType.LINE,
+                        ),
+                        fontFamily = look.fontFamily,
+                        fontStyle = look.fontStyle,
+                        style = TextStyle(shadow = if (isActive) look.activeLineShadow() else null),
                     )
                 }
                 val translated = line.translatedText?.trim()
@@ -852,6 +895,7 @@ private fun BreathingDotsIndicator(modifier: Modifier = Modifier) {
 private fun SyncedWordLine(
     line: LyricLine,
     effectivePositionMs: Long,
+    look: LyricsLook,
     modifier: Modifier = Modifier,
 ) {
     val activeWordIndex = line.words.indices.lastOrNull { index ->
@@ -865,29 +909,27 @@ private fun SyncedWordLine(
     val primary = MaterialTheme.colorScheme.primary
     val upcomingAlpha = if (LocalGlassColors.current.subtleRowBorder) 0.45f else 0.35f
 
+    val (sungWeight, currentWeight, upcomingWeight) = look.wordWeights()
     val annotatedLine = buildAnnotatedString {
         line.words.forEachIndexed { index, word ->
             if (index > 0) append(" ")
             val style = when {
                 index < activeWordIndex -> SpanStyle(
                     color = onSurface.copy(alpha = 0.85f),
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = sungWeight,
                 )
                 index == activeWordIndex -> SpanStyle(
-                    color = primary,
-                    fontWeight = FontWeight.ExtraBold,
-                    shadow = Shadow(
-                        color = primary.copy(alpha = 0.42f),
-                        blurRadius = 12f,
-                    ),
+                    color = look.activeWordTint(primary, onSurface),
+                    fontWeight = currentWeight,
+                    shadow = look.activeWordShadow(primary),
                 )
                 else -> SpanStyle(
                     color = onSurface.copy(alpha = upcomingAlpha),
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = upcomingWeight,
                 )
             }
             withStyle(style) {
-                append(word.text.trim())
+                append(look.text(word.text.trim()))
             }
         }
     }
@@ -895,9 +937,11 @@ private fun SyncedWordLine(
     Text(
         text = annotatedLine,
         modifier = modifier,
-        fontSize = AppDimens.LyricsWordFontSize,
-        lineHeight = AppDimens.LyricsLineHeight,
+        fontSize = look.scaled(AppDimens.LyricsWordFontSize),
+        lineHeight = look.scaled(AppDimens.LyricsLineHeight),
         textAlign = TextAlign.Center,
+        fontFamily = look.fontFamily,
+        fontStyle = look.fontStyle,
     )
 }
 

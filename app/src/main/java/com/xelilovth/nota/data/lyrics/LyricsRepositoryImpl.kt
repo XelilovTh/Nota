@@ -28,6 +28,8 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -200,143 +202,166 @@ class LyricsRepositoryImpl @Inject constructor(
 
     override suspend fun generateLyricsWithGemini(track: Track, apiKey: String): TrackLyrics? =
         withContext(ioDispatcher) {
-            val trimmedKey = apiKey.trim()
-            if (trimmedKey.isBlank()) return@withContext null
-
-            val (audioBytes, mimeType) = readAudioForTranscription(track, MAX_GEMINI_INLINE_BYTES)
-                ?: return@withContext null
-
-            val base64Audio = Base64.encodeToString(audioBytes, Base64.NO_WRAP)
-            val prompt = "Transcribe the sung lyrics of \"${track.title}\" by ${track.artist} into line-by-line Enhanced LRC."
-            val requestBody = JSONObject().apply {
-                put(
-                    "system_instruction",
-                    JSONObject().put(
-                        "parts",
-                        JSONArray().put(JSONObject().put("text", GEMINI_SYSTEM_INSTRUCTION)),
-                    ),
-                )
-                put(
-                    "contents",
-                    JSONArray().put(
-                        JSONObject().apply {
-                            put(
-                                "parts",
-                                JSONArray()
-                                    .put(
-                                        JSONObject().apply {
-                                            put(
-                                                "inline_data",
-                                                JSONObject().apply {
-                                                    put("mime_type", mimeType)
-                                                    put("data", base64Audio)
-                                                },
-                                            )
-                                        },
-                                    )
-                                    .put(
-                                        JSONObject().apply {
-                                            put("text", prompt)
-                                        },
-                                    ),
-                            )
-                        },
-                    ),
-                )
-                put(
-                    "generationConfig",
-                    JSONObject().put(
-                        "thinkingConfig",
-                        JSONObject().put("thinkingLevel", "low"),
-                    ),
-                )
-            }
-
-            val responseJson = postGeminiWithModelChain(trimmedKey, requestBody)
-                ?: return@withContext null
-
-            val parts = responseJson
-                .optJSONArray("candidates")
-                ?.optJSONObject(0)
-                ?.optJSONObject("content")
-                ?.optJSONArray("parts")
-                ?: return@withContext null
-            val rawText = buildString {
-                for (i in 0 until parts.length()) {
-                    val part = parts.optJSONObject(i) ?: continue
-                    if (part.optBoolean("thought", false)) continue
-                    append(part.optString("text"))
-                }
-            }.trim().takeIf { it.isNotBlank() } ?: return@withContext null
-
-            val cleaned = normalizeLrcOutput(rawText)
-            if (cleaned.isBlank()) return@withContext null
-
-            val parsed = if (cleaned.equals("[INSTRUMENTAL]", ignoreCase = true) || cleaned.equals("INSTRUMENTAL", ignoreCase = true)) {
-                TrackLyrics(
-                    lines = emptyList(),
-                    source = LyricsSource.GEMINI,
-                    syncType = LyricsSyncType.PLAIN,
-                    instrumental = true,
-                )
-            } else {
-                val lrcLines = LyricsParser.fromLrc(cleaned, track.durationMs)
-                if (lrcLines.isNotEmpty()) {
-                    TrackLyrics(
-                        lines = lrcLines,
-                        source = LyricsSource.GEMINI,
-                        syncType = if (lrcLines.any { it.words.isNotEmpty() }) {
-                            LyricsSyncType.WORD
-                        } else {
-                            LyricsSyncType.LINE
-                        },
-                    )
-                } else {
-                    LyricsParser.fromPlain(cleaned).takeIf { it.isNotEmpty() }?.let { plainLines ->
-                        TrackLyrics(
-                            lines = plainLines,
-                            source = LyricsSource.GEMINI,
-                            syncType = LyricsSyncType.PLAIN,
-                        )
-                    }
-                }
-            } ?: return@withContext null
-
-            writeDiskCache(track.id, parsed)
-            if (!parsed.instrumental) {
-                saveGeminiLrcFile(track, cleaned)
-            }
-            cache[track.id] = CachedLyrics(parsed, System.currentTimeMillis())
-            parsed
+            val text = requestGeminiLrc(track, apiKey) ?: return@withContext null
+            storeGeneratedLyrics(track, text, LyricsSource.GEMINI)
         }
 
     override suspend fun generateLyricsWithGroq(track: Track, apiKey: String): TrackLyrics? =
         withContext(ioDispatcher) {
-            val trimmedKey = apiKey.trim()
-            if (trimmedKey.isBlank()) return@withContext null
+            val json = requestGroqTranscription(track, apiKey) ?: return@withContext null
+            val enhancedLrc = buildEnhancedLrcFromWhisperJson(json) ?: return@withContext null
+            storeGeneratedLyrics(track, enhancedLrc, LyricsSource.GROQ)
+        }
 
-            val (audioBytes, mimeType) = readAudioForTranscription(track, MAX_GROQ_INLINE_BYTES)
-                ?: return@withContext null
-            val ext = extensionForMimeType(mimeType)
-            val responseJson = try {
-                postGroqTranscription(
-                    apiKey = trimmedKey,
-                    audioBytes = audioBytes,
-                    fileName = "audio.$ext",
-                    mimeType = mimeType,
-                )
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
-            } ?: return@withContext null
+    /**
+     * Hybrid (Nota for Windows): Gemini writes the text, Groq Whisper gives the word timings; both run in parallel.
+     * When too little of the Gemini text is found in the audio, the Whisper result is used, then the Gemini one.
+     */
+    override suspend fun generateLyricsHybrid(track: Track, geminiApiKey: String, groqApiKey: String): TrackLyrics? =
+        withContext(ioDispatcher) {
+            val (geminiText, whisperJson) = coroutineScope {
+                val gemini = async { requestGeminiLrc(track, geminiApiKey) }
+                val whisper = async { requestGroqTranscription(track, groqApiKey) }
+                gemini.await() to whisper.await()
+            }
+            if (geminiText != null && isInstrumentalMarker(geminiText)) {
+                return@withContext storeGeneratedLyrics(track, geminiText, LyricsSource.GEMINI)
+            }
+            val words = whisperJson?.let(::whisperWords).orEmpty()
+            if (geminiText != null && words.isNotEmpty()) {
+                val aligned = WhisperAlignment.align(WhisperAlignment.lrcWordLines(geminiText), words)
+                if (aligned.isReliable) {
+                    storeGeneratedLyrics(track, aligned.lrc, LyricsSource.HYBRID)?.let { return@withContext it }
+                }
+            }
+            whisperJson?.let(::buildEnhancedLrcFromWhisperJson)
+                ?.let { storeGeneratedLyrics(track, it, LyricsSource.GROQ) }
+                ?.let { return@withContext it }
+            geminiText?.let { storeGeneratedLyrics(track, it, LyricsSource.GEMINI) }
+        }
 
-            val enhancedLrc = buildEnhancedLrcFromWhisperJson(responseJson) ?: return@withContext null
-            val lrcLines = LyricsParser.fromLrc(enhancedLrc, track.durationMs)
-            val parsed = if (lrcLines.isNotEmpty()) {
+    /** Cleaned Enhanced LRC from Gemini, or "INSTRUMENTAL"; null when the request failed. */
+    private suspend fun requestGeminiLrc(track: Track, apiKey: String): String? {
+        val trimmedKey = apiKey.trim()
+        if (trimmedKey.isBlank()) return null
+
+        val (audioBytes, mimeType) = readAudioForTranscription(track, MAX_GEMINI_INLINE_BYTES)
+            ?: return null
+
+        val base64Audio = Base64.encodeToString(audioBytes, Base64.NO_WRAP)
+        val prompt = "Transcribe the sung lyrics of \"${track.title}\" by ${track.artist} into line-by-line Enhanced LRC."
+        val requestBody = JSONObject().apply {
+            put(
+                "system_instruction",
+                JSONObject().put(
+                    "parts",
+                    JSONArray().put(JSONObject().put("text", GEMINI_SYSTEM_INSTRUCTION)),
+                ),
+            )
+            put(
+                "contents",
+                JSONArray().put(
+                    JSONObject().apply {
+                        put(
+                            "parts",
+                            JSONArray()
+                                .put(
+                                    JSONObject().apply {
+                                        put(
+                                            "inline_data",
+                                            JSONObject().apply {
+                                                put("mime_type", mimeType)
+                                                put("data", base64Audio)
+                                            },
+                                        )
+                                    },
+                                )
+                                .put(
+                                    JSONObject().apply {
+                                        put("text", prompt)
+                                    },
+                                ),
+                        )
+                    },
+                ),
+            )
+            put(
+                "generationConfig",
+                JSONObject().put(
+                    "thinkingConfig",
+                    JSONObject().put("thinkingLevel", "low"),
+                ),
+            )
+        }
+
+        val responseJson = postGeminiWithModelChain(trimmedKey, requestBody) ?: return null
+
+        val parts = responseJson
+            .optJSONArray("candidates")
+            ?.optJSONObject(0)
+            ?.optJSONObject("content")
+            ?.optJSONArray("parts")
+            ?: return null
+        val rawText = buildString {
+            for (i in 0 until parts.length()) {
+                val part = parts.optJSONObject(i) ?: continue
+                if (part.optBoolean("thought", false)) continue
+                append(part.optString("text"))
+            }
+        }.trim().takeIf { it.isNotBlank() } ?: return null
+
+        return normalizeLrcOutput(rawText).takeIf { it.isNotBlank() }
+    }
+
+    private fun requestGroqTranscription(track: Track, apiKey: String): JSONObject? {
+        val trimmedKey = apiKey.trim()
+        if (trimmedKey.isBlank()) return null
+        val (audioBytes, mimeType) = readAudioForTranscription(track, MAX_GROQ_INLINE_BYTES) ?: return null
+        return try {
+            postGroqTranscription(
+                apiKey = trimmedKey,
+                audioBytes = audioBytes,
+                fileName = "audio.${extensionForMimeType(mimeType)}",
+                mimeType = mimeType,
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun whisperWords(json: JSONObject): List<WhisperAlignment.TimedWord> {
+        val words = json.optJSONArray("words") ?: return emptyList()
+        return buildList {
+            for (i in 0 until words.length()) {
+                val obj = words.optJSONObject(i) ?: continue
+                val text = obj.optString("word").trim()
+                val start = obj.optDouble("start", Double.NaN)
+                if (text.isBlank() || start.isNaN()) continue
+                add(WhisperAlignment.TimedWord(text, start, obj.optDouble("end", start)))
+            }
+        }
+    }
+
+    private fun isInstrumentalMarker(text: String): Boolean =
+        text.equals("[INSTRUMENTAL]", ignoreCase = true) || text.equals("INSTRUMENTAL", ignoreCase = true)
+
+    /** Parses AI output, caches it and (unless instrumental) exports the .lrc file. */
+    private fun storeGeneratedLyrics(track: Track, cleaned: String, source: LyricsSource): TrackLyrics? {
+        val parsed = if (isInstrumentalMarker(cleaned)) {
+            TrackLyrics(
+                lines = emptyList(),
+                source = source,
+                syncType = LyricsSyncType.PLAIN,
+                instrumental = true,
+            )
+        } else {
+            val lrcLines = LyricsParser.fromLrc(cleaned, track.durationMs)
+            if (lrcLines.isNotEmpty()) {
                 TrackLyrics(
                     lines = lrcLines,
-                    source = LyricsSource.GROQ,
+                    source = source,
                     syncType = if (lrcLines.any { it.words.isNotEmpty() }) {
                         LyricsSyncType.WORD
                     } else {
@@ -344,20 +369,23 @@ class LyricsRepositoryImpl @Inject constructor(
                     },
                 )
             } else {
-                LyricsParser.fromPlain(enhancedLrc).takeIf { it.isNotEmpty() }?.let { plainLines ->
+                LyricsParser.fromPlain(cleaned).takeIf { it.isNotEmpty() }?.let { plainLines ->
                     TrackLyrics(
                         lines = plainLines,
-                        source = LyricsSource.GROQ,
+                        source = source,
                         syncType = LyricsSyncType.PLAIN,
                     )
                 }
-            } ?: return@withContext null
+            }
+        } ?: return null
 
-            writeDiskCache(track.id, parsed)
-            saveGeminiLrcFile(track, enhancedLrc)
-            cache[track.id] = CachedLyrics(parsed, System.currentTimeMillis())
-            parsed
+        writeDiskCache(track.id, parsed)
+        if (!parsed.instrumental) {
+            saveGeminiLrcFile(track, cleaned)
         }
+        cache[track.id] = CachedLyrics(parsed, System.currentTimeMillis())
+        return parsed
+    }
 
     override suspend fun translateLyrics(
         track: Track,

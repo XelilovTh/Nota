@@ -109,11 +109,13 @@ fun HomeScreen(
     val favoriteTrackIds by viewModel.favoriteTrackIds.collectAsStateWithLifecycle()
     val favoriteTracks by viewModel.favoriteTracks.collectAsStateWithLifecycle()
     val mostPlayedTracks by viewModel.mostPlayedTracks.collectAsStateWithLifecycle()
+    val recentlyAdded by viewModel.recentlyAdded.collectAsStateWithLifecycle()
     val listenDurationsMs by viewModel.listenDurationsMs.collectAsStateWithLifecycle()
     val activeTrackId = activePlayback.first
     val isScanning by libraryViewModel.isScanning.collectAsStateWithLifecycle()
     var favoritesExpanded by rememberSaveable { mutableStateOf(false) }
     var mostPlayedExpanded by rememberSaveable { mutableStateOf(false) }
+    var recentlyAddedExpanded by rememberSaveable { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasPermission = granted
@@ -297,6 +299,26 @@ fun HomeScreen(
                         onToggleFavorite = viewModel::toggleFavorite,
                         onTrackClick = { track ->
                             onPlayWithNotificationPermission { viewModel.playTracks(mostPlayedTracks, track) }
+                        },
+                    )
+                }
+            }
+            if (recentlyAdded.isNotEmpty()) {
+                item(key = "recently_added_section") {
+                    CollapsibleHomeCollectionCard(
+                        title = "Recently Added",
+                        subtitle = "Newest ${recentlyAdded.size}",
+                        tileKind = QuickTileKind.RECENT,
+                        tracks = recentlyAdded,
+                        expanded = recentlyAddedExpanded,
+                        onToggleExpand = { recentlyAddedExpanded = !recentlyAddedExpanded },
+                        onPlayAll = { onPlayWithNotificationPermission { viewModel.playTracks(recentlyAdded) } },
+                        activeTrackId = activeTrackId,
+                        isPlaying = activePlayback.second,
+                        favoriteTrackIds = favoriteTrackIds,
+                        onToggleFavorite = viewModel::toggleFavorite,
+                        onTrackClick = { track ->
+                            onPlayWithNotificationPermission { viewModel.playTracks(recentlyAdded, track) }
                         },
                     )
                 }

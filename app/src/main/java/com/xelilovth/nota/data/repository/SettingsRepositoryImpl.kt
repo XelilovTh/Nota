@@ -3,6 +3,8 @@ package com.xelilovth.nota.data.repository
 import android.content.Context
 import com.xelilovth.nota.BuildConfig
 import com.xelilovth.nota.domain.model.AppSettings
+import com.xelilovth.nota.domain.model.LyricsSize
+import com.xelilovth.nota.domain.model.LyricsTheme
 import com.xelilovth.nota.domain.model.OfflineStorageLocation
 import com.xelilovth.nota.domain.model.ThemeMode
 import com.xelilovth.nota.domain.model.TrackMetadataOverride
@@ -107,6 +109,21 @@ class SettingsRepositoryImpl @Inject constructor(
         _settings.value = _settings.value.copy(vinylMode = enabled)
     }
 
+    override fun setLyricsTheme(theme: LyricsTheme) {
+        prefs.edit().putString(KEY_LYRICS_THEME, theme.name).apply()
+        _settings.value = _settings.value.copy(lyricsTheme = theme)
+    }
+
+    override fun setLyricsSize(size: LyricsSize) {
+        prefs.edit().putString(KEY_LYRICS_SIZE, size.name).apply()
+        _settings.value = _settings.value.copy(lyricsSize = size)
+    }
+
+    override fun setColorfulBackground(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_COLORFUL_BACKGROUND, enabled).apply()
+        _settings.value = _settings.value.copy(colorfulBackground = enabled)
+    }
+
     override fun addRecentTrack(trackId: Long) {
         val updated = (listOf(trackId) + _recentTrackIds.value.filterNot { it == trackId }).take(10)
         prefs.edit().putString(KEY_RECENT_TRACK_IDS, updated.joinToString(",")).apply()
@@ -197,6 +214,13 @@ class SettingsRepositoryImpl @Inject constructor(
         val eqBandsDb = loadEqBands()
         val normalizeVolume = prefs.getBoolean(KEY_NORMALIZE_VOLUME, false)
         val vinylMode = prefs.getBoolean(KEY_VINYL_MODE, false)
+        val colorfulBackground = prefs.getBoolean(KEY_COLORFUL_BACKGROUND, false)
+        val lyricsTheme = prefs.getString(KEY_LYRICS_THEME, null)
+            ?.let { name -> LyricsTheme.entries.firstOrNull { it.name == name } }
+            ?: LyricsTheme.CLASSIC
+        val lyricsSize = prefs.getString(KEY_LYRICS_SIZE, null)
+            ?.let { name -> LyricsSize.entries.firstOrNull { it.name == name } }
+            ?: LyricsSize.MEDIUM
         return AppSettings(
             themeMode = themeMode,
             hideShortTracks = hideShort,
@@ -210,6 +234,9 @@ class SettingsRepositoryImpl @Inject constructor(
             eqBandsDb = eqBandsDb,
             normalizeVolume = normalizeVolume,
             vinylMode = vinylMode,
+            lyricsTheme = lyricsTheme,
+            lyricsSize = lyricsSize,
+            colorfulBackground = colorfulBackground,
         )
     }
 
@@ -317,5 +344,8 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_EQ_BANDS_DB = "eq_bands_db"
         const val KEY_NORMALIZE_VOLUME = "normalize_volume"
         const val KEY_VINYL_MODE = "vinyl_mode"
+        const val KEY_LYRICS_THEME = "lyrics_theme"
+        const val KEY_LYRICS_SIZE = "lyrics_size"
+        const val KEY_COLORFUL_BACKGROUND = "colorful_background"
     }
 }

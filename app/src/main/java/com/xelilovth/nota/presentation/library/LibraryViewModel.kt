@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class LibrarySort { TITLE, ARTIST, DURATION }
+enum class LibrarySort { TITLE, ARTIST, DURATION, DATE_ADDED }
 
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
