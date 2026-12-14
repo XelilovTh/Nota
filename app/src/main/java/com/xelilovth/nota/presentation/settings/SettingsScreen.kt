@@ -51,6 +51,8 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -473,7 +475,7 @@ fun SettingsScreen(
                 shape = MaterialTheme.shapes.large,
                 subtle = false,
             ) {
-                var cacheBytes by remember { mutableStateOf(StreamCacheHolder.getCacheSizeBytes(context)) }
+                var cacheBytes by remember { mutableLongStateOf(StreamCacheHolder.getCacheSizeBytes(context)) }
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
@@ -918,7 +920,7 @@ fun SettingsScreen(
     }
 
     if (showGeminiKeyDialog) {
-        var selectedProvider by remember { mutableStateOf(0) } // 0 = Gemini, 1 = Groq
+        var selectedProvider by remember { mutableIntStateOf(0) } // 0 = Gemini, 1 = Groq
         var geminiInput by remember(geminiApiKey) { mutableStateOf(geminiApiKey) }
         var groqInput by remember(groqApiKey) { mutableStateOf(groqApiKey) }
         var showKeyText by remember { mutableStateOf(false) }

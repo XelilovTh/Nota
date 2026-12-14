@@ -13,9 +13,6 @@
     <string name="lyrics_import_lrc">Load .lrc file</string>
     <string name="lyrics_delete">Delete lyrics</string>
     <string name="lyrics_ai_keys_title">AI Lyrics API Keys</string>
-    <string name="lyrics_gemini_key_title">Gemini API Key</string>
     <string name="lyrics_gemini_key_hint">Paste your Gemini API key</string>
-    <string name="lyrics_groq_key_title">Groq API Key</string>
     <string name="lyrics_groq_key_hint">Paste your Groq API key</string>
-    <string name="lyrics_gemini_error">Could not transcribe lyrics with AI</string>
 </resources>

@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -320,6 +321,7 @@ fun NowPlayingScreen(
                     )
                 }
             }
+            .statusBarsPadding()
             .navigationBarsPadding()
             .padding(
                 start = AppDimens.ScreenPadding,
@@ -637,7 +639,6 @@ fun NowPlayingScreen(
                     LyricsPanel(
                         state = lyricsUiState,
                         positionMs = position,
-                        isPlaying = state.isPlaying,
                         translationLanguage = translationLanguage,
                         focusMode = lyricsFocusMode,
                         onToggleFocusMode = { lyricsFocusMode = !lyricsFocusMode },
@@ -1177,7 +1178,7 @@ fun NowPlayingScreen(
 
     if (showGeminiKeyDialog) {
         var selectedProvider by remember(selectedAiProvider) {
-            mutableStateOf(if (selectedAiProvider == AiLyricsProvider.GROQ) 1 else 0)
+            mutableIntStateOf(if (selectedAiProvider == AiLyricsProvider.GROQ) 1 else 0)
         }
         var keyInput by remember(selectedProvider, geminiApiKey, groqApiKey) {
             mutableStateOf(if (selectedProvider == 0) geminiApiKey else groqApiKey)

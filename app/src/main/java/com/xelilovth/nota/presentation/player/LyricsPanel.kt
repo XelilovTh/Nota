@@ -103,7 +103,6 @@ private val TRANSLATION_LANGUAGES = listOf("English", "Russian", "Azerbaijani", 
 internal fun LyricsPanel(
     state: LyricsUiState,
     positionMs: Long,
-    isPlaying: Boolean,
     translationLanguage: String,
     onCollapse: () -> Unit,
     onSeekTo: (Long) -> Unit,
@@ -177,7 +176,6 @@ internal fun LyricsPanel(
                 durationMs = durationMs,
                 syncOffsetMs = state.syncOffsetMs,
                 showTranslation = state.showTranslation,
-                isPlaying = isPlaying,
                 onSeekTo = onSeekTo,
                 look = lyricsLook,
             )
@@ -660,7 +658,6 @@ private fun LyricsContent(
     durationMs: Long,
     syncOffsetMs: Long,
     showTranslation: Boolean,
-    @Suppress("UNUSED_PARAMETER") isPlaying: Boolean,
     onSeekTo: (Long) -> Unit,
     look: LyricsLook,
 ) {
