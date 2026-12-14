@@ -68,7 +68,7 @@ com.xelilovth.nota
   - Strips any residual `[mm:ss.xx]` or `<mm:ss.xx>` tags from `LyricLine.text` and `LyricWord.text` so raw timestamps never render in the UI.
 - **`LyricsRepositoryImpl.kt`**:
   - **Fetch order**: In-memory cache -> disk cache (`filesDir/lyrics_cache/<trackId>.json`) -> `BetterLyrics` -> `LRCLIB` -> `lyrics.ovh`.
-  - **AI Audio Transcription**: Supports **Gemini (`gemini-2.5-flash`)** (`generateLyricsWithGemini`) and **Groq Whisper (`whisper-large-v3-turbo`)** (`generateLyricsWithGroq`, `verbose_json` word+segment timestamps) to generate Enhanced LRC. Users choose the provider via `Choose AI provider` (with automatic fallback to the other configured key) and non-instrumental `.lrc` outputs are saved to `Android/data/com.xelilovth.nota/files/gemini_lyrics/` and `Documents/Nota/Lyrics/` (API 29+). Never auto-runs without user action.
+  - **AI Audio Transcription**: Supports **Gemini (`gemini-3-flash-preview`)** (`generateLyricsWithGemini`) and **Groq Whisper (`whisper-large-v3-turbo`)** (`generateLyricsWithGroq`, `verbose_json` word+segment timestamps) to generate Enhanced LRC. Users choose the provider via `Choose AI provider` (with automatic fallback to the other configured key) and non-instrumental `.lrc` outputs are saved to `Android/data/com.xelilovth.nota/files/gemini_lyrics/` and `Documents/Nota/Lyrics/` (API 29+). Never auto-runs without user action.
   - **Translation (`translateLyrics`)**:
     - **Does NOT use Gemini** (preserves Gemini API quota).
     - Checks per-language cache (`LyricLine.translations[targetLanguage]`) first.

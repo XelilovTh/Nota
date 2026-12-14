@@ -249,7 +249,7 @@ class LyricsRepositoryImpl @Inject constructor(
                 )
             }
 
-            val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${Uri.encode(trimmedKey)}"
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${Uri.encode(trimmedKey)}"
             val responseJson = try {
                 postJson(url, requestBody)
             } catch (cancelled: CancellationException) {
