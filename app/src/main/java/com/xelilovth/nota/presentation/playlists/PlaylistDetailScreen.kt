@@ -233,6 +233,8 @@ fun PlaylistDetailScreen(
                                     shape = CircleShape,
                                     iconPadding = AppDimens.ScreenPadding,
                                     artworkUrl = coverTrack?.artworkUrl,
+                                    title = coverTrack?.title,
+                                    artist = coverTrack?.artist,
                                 )
                             }
                             Row(

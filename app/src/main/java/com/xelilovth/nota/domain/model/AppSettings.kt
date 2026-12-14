@@ -25,6 +25,8 @@ data class AppSettings(
     val eqPreset: String = "Flat",
     val eqBandsDb: List<Float> = DEFAULT_EQ_BANDS,
     val normalizeVolume: Boolean = false,
+    /** Now Playing cover spins like a record (ported from Nota for Windows). */
+    val vinylMode: Boolean = false,
 ) {
     companion object {
         val EQ_FREQUENCIES_HZ = listOf(31, 62, 125, 250, 500, 1_000, 2_000, 4_000, 8_000, 16_000)

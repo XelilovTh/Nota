@@ -102,6 +102,11 @@ class SettingsRepositoryImpl @Inject constructor(
         _settings.value = _settings.value.copy(normalizeVolume = enabled)
     }
 
+    override fun setVinylMode(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_VINYL_MODE, enabled).apply()
+        _settings.value = _settings.value.copy(vinylMode = enabled)
+    }
+
     override fun addRecentTrack(trackId: Long) {
         val updated = (listOf(trackId) + _recentTrackIds.value.filterNot { it == trackId }).take(10)
         prefs.edit().putString(KEY_RECENT_TRACK_IDS, updated.joinToString(",")).apply()
@@ -191,6 +196,7 @@ class SettingsRepositoryImpl @Inject constructor(
         val eqPreset = prefs.getString(KEY_EQ_PRESET, "Flat") ?: "Flat"
         val eqBandsDb = loadEqBands()
         val normalizeVolume = prefs.getBoolean(KEY_NORMALIZE_VOLUME, false)
+        val vinylMode = prefs.getBoolean(KEY_VINYL_MODE, false)
         return AppSettings(
             themeMode = themeMode,
             hideShortTracks = hideShort,
@@ -203,6 +209,7 @@ class SettingsRepositoryImpl @Inject constructor(
             eqPreset = eqPreset,
             eqBandsDb = eqBandsDb,
             normalizeVolume = normalizeVolume,
+            vinylMode = vinylMode,
         )
     }
 
@@ -309,5 +316,6 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_EQ_PRESET = "eq_preset"
         const val KEY_EQ_BANDS_DB = "eq_bands_db"
         const val KEY_NORMALIZE_VOLUME = "normalize_volume"
+        const val KEY_VINYL_MODE = "vinyl_mode"
     }
 }

@@ -459,6 +459,8 @@ private fun TrackRow(
                 trackId = track.id,
                 trackUri = track.uri,
                 modifier = Modifier.size(AppDimens.ArtworkSmallSize),
+                title = track.title,
+                artist = track.artist,
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(

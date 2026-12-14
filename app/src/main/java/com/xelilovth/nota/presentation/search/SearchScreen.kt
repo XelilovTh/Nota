@@ -347,6 +347,8 @@ private fun OnlineTrackRow(
                 trackUri = track.uri,
                 artworkUrl = track.artworkUrl,
                 modifier = Modifier.size(AppDimens.ArtworkSmallSize),
+                title = track.title,
+                artist = track.artist,
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(

@@ -159,6 +159,8 @@ class PlayerViewModel @Inject constructor(
 
     fun setNormalizeVolume(enabled: Boolean) = settingsRepository.setNormalizeVolume(enabled)
 
+    fun setVinylMode(enabled: Boolean) = settingsRepository.setVinylMode(enabled)
+
     fun loadLyrics(track: Track) {
         val current = _lyricsState.value
         if (current.trackId == track.id && (current.isLoading || current.lyrics != null || current.notFound)) return

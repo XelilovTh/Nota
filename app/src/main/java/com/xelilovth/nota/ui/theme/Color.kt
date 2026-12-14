@@ -49,6 +49,12 @@ object AppColors {
     val AccentSubtleBg = Color(0x229AA4FF)
     val VinylDiscFill = Color(0x24FFFFFF)
     val VinylGroove = Color(0x14FFFFFF)
+    /** Vinyl mode on the Now Playing cover (Nota for Windows `.np-art.vinyl::after`). */
+    val VinylCoverGroove = Color(0x21000000)
+    val VinylCoverSpindle = Color(0xFF0B0B0F)
+    val VinylCoverSpindleRing = Color(0x8CFFFFFF)
+    val VinylCoverSheen = Color(0x38FFFFFF)
+    val VinylCoverSheenSoft = Color(0x29FFFFFF)
 }
 
 @Immutable
@@ -110,3 +116,29 @@ val DarkGlassColors = GlassColors(
     sheenSubtleTop = Color(0x0DFFFFFF),
     borderBottomRim = Color(0x1AFFFFFF),
 )
+
+/**
+ * Generated cover for a track without artwork (ported from Nota for Windows `Art.tsx`), kept monochrome
+ * like the rest of the app: a stable grey gradient picked from the title + artist, so each track keeps its look.
+ */
+@Immutable
+data class GeneratedCoverColors(val start: Color, val end: Color, val letter: Color)
+
+fun generatedCoverColors(seed: String, dark: Boolean): GeneratedCoverColors {
+    var hash = 0
+    for (ch in seed) hash = hash * 31 + ch.code
+    val step = Math.floorMod(hash, 6) / 5f
+    return if (dark) {
+        GeneratedCoverColors(
+            start = Color.hsl(0f, 0f, 0.26f + step * 0.12f),
+            end = Color.hsl(0f, 0f, 0.10f + step * 0.06f),
+            letter = Color.hsl(0f, 0f, 1f, alpha = 0.86f),
+        )
+    } else {
+        GeneratedCoverColors(
+            start = Color.hsl(0f, 0f, 0.86f - step * 0.10f),
+            end = Color.hsl(0f, 0f, 0.66f - step * 0.10f),
+            letter = Color.hsl(0f, 0f, 0.07f, alpha = 0.80f),
+        )
+    }
+}

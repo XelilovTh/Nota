@@ -65,6 +65,8 @@ private fun CoverTile(track: Track, modifier: Modifier) {
         artworkUrl = track.artworkUrl,
         modifier = modifier,
         shape = RectangleShape,
+        title = track.title,
+        artist = track.artist,
     )
 }
 

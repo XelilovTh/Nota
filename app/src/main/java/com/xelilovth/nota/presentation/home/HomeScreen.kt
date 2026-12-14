@@ -30,12 +30,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Search
@@ -70,6 +68,7 @@ import com.xelilovth.nota.domain.model.Track
 import com.xelilovth.nota.presentation.AppRoute
 import com.xelilovth.nota.presentation.navigateSingle
 import com.xelilovth.nota.presentation.library.LibraryViewModel
+import com.xelilovth.nota.ui.components.FavoriteIcon
 import com.xelilovth.nota.ui.components.GlassSurface
 import com.xelilovth.nota.ui.components.QuickTileArt
 import com.xelilovth.nota.ui.components.QuickTileKind
@@ -486,6 +485,8 @@ internal fun CompactTrackRow(
                 artworkUrl = track.artworkUrl,
                 modifier = Modifier.size(AppDimens.ArtworkSmallSize),
                 shape = MaterialTheme.shapes.small,
+                title = track.title,
+                artist = track.artist,
             )
             Column(Modifier.weight(1f)) {
                 Text(
@@ -536,11 +537,10 @@ internal fun CompactTrackRow(
             }
             if (onToggleFavorite != null) {
                 IconButton(onClick = onToggleFavorite) {
-                    Icon(
-                        imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                        contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
+                    FavoriteIcon(
+                        isFavorite = isFavorite,
                         tint = if (isFavorite) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(AppDimens.IconSizeSmall),
+                        iconSize = AppDimens.IconSizeSmall,
                     )
                 }
             }
@@ -566,6 +566,8 @@ internal fun PlaylistGroupRow(group: AutoPlaylist, onClick: () -> Unit) {
                 trackId = coverTrack?.id,
                 trackUri = coverTrack?.uri,
                 modifier = Modifier.size(AppDimens.ArtworkSmallSize),
+                title = coverTrack?.title,
+                artist = coverTrack?.artist,
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(

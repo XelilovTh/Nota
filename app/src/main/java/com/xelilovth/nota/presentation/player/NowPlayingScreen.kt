@@ -13,7 +13,10 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -44,11 +47,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
@@ -61,7 +64,6 @@ import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.animation.AnimatedContent
@@ -95,6 +97,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -107,6 +110,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -115,6 +120,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
 import com.xelilovth.nota.R
+import com.xelilovth.nota.ui.components.FavoriteIcon
+import kotlinx.coroutines.delay
 import com.xelilovth.nota.domain.model.DeleteTrackResult
 import com.xelilovth.nota.domain.model.PlaybackState
 import com.xelilovth.nota.domain.model.RepeatMode
@@ -220,6 +227,22 @@ fun NowPlayingScreen(
     var showEqualizerDialog by remember { mutableStateOf(false) }
     var showAddToPlaylist by remember { mutableStateOf(false) }
     var lyricsFocusMode by remember { mutableStateOf(false) }
+    // Focus mode: like Nota for Windows, the controls fade out after a few idle seconds while music plays;
+    // any touch brings them back (that first touch only wakes them, it does not press a hidden button).
+    var focusControlsHidden by remember { mutableStateOf(false) }
+    var focusWakeTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(lyricsFocusMode, lyricsExpanded, state.isPlaying, focusWakeTick) {
+        focusControlsHidden = false
+        if (lyricsFocusMode && lyricsExpanded && state.isPlaying) {
+            delay(FOCUS_CONTROLS_IDLE_MS)
+            focusControlsHidden = true
+        }
+    }
+    val focusControlsAlpha by animateFloatAsState(
+        targetValue = if (focusControlsHidden) 0f else 1f,
+        label = "focus-controls-alpha",
+    )
+    val latestFocusControlsAlpha by rememberUpdatedState(focusControlsAlpha)
     var videoEnabled by remember { mutableStateOf(true) }
     var musicVideoUrl by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(state.track?.id, videoEnabled) {
@@ -269,6 +292,16 @@ fun NowPlayingScreen(
             Modifier
                 .fillMaxSize()
                 .hazeSource(state = playerHazeState)
+                .pointerInput(lyricsFocusMode) {
+                    if (lyricsFocusMode) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.type == PointerEventType.Press) focusWakeTick++
+                            }
+                        }
+                    }
+                }
                 .pointerInput(lyricsExpanded) {
                 if (!lyricsExpanded) {
                     detectVerticalDragGestures(
@@ -342,9 +375,8 @@ fun NowPlayingScreen(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     viewModel.toggleFavorite(state.track.id)
                 }) {
-                    Icon(
-                        imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                        contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
+                    FavoriteIcon(
+                        isFavorite = isFavorite,
                         tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -366,6 +398,14 @@ fun NowPlayingScreen(
                             },
                             onClick = {
                                 videoEnabled = !videoEnabled
+                                showTrackMenu = false
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (settings.vinylMode) "Vinyl mode: On" else "Vinyl mode: Off") },
+                            leadingIcon = { Icon(Icons.Outlined.Album, contentDescription = null) },
+                            onClick = {
+                                viewModel.setVinylMode(!settings.vinylMode)
                                 showTrackMenu = false
                             },
                         )
@@ -517,6 +557,7 @@ fun NowPlayingScreen(
                 CircularArcPlayerArt(
                     track = state.track,
                     isPlaying = state.isPlaying,
+                    vinylMode = settings.vinylMode,
                     progress = displayProgress,
                     enabled = duration > 0L,
                     onProgressChange = { next ->
@@ -641,6 +682,22 @@ fun NowPlayingScreen(
             }
         }
 
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer { alpha = focusControlsAlpha }
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (latestFocusControlsAlpha < FOCUS_CONTROLS_TOUCHABLE_ALPHA) {
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
+                    }
+                },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
         AnimatedVisibility(visible = lyricsExpanded) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -754,6 +811,8 @@ fun NowPlayingScreen(
                     )
                 }
             }
+        }
+
         }
 
         AnimatedVisibility(visible = !lyricsFocusMode) {
@@ -1249,6 +1308,7 @@ fun NowPlayingScreen(
 private fun CircularArcPlayerArt(
     track: Track?,
     isPlaying: Boolean,
+    vinylMode: Boolean,
     progress: Float,
     enabled: Boolean,
     onProgressChange: (Float) -> Unit,
@@ -1280,6 +1340,22 @@ private fun CircularArcPlayerArt(
         animationSpec = spring(dampingRatio = 0.85f, stiffness = 220f),
         label = "artwork_halo_alpha",
     )
+    // Vinyl mode: the cover turns once every 18 s while playing and stops where it is on pause.
+    val vinylRotation = remember { Animatable(0f) }
+    LaunchedEffect(vinylMode, isPlaying) {
+        if (!vinylMode) {
+            vinylRotation.snapTo(0f)
+            return@LaunchedEffect
+        }
+        if (!isPlaying) return@LaunchedEffect
+        while (true) {
+            vinylRotation.animateTo(
+                targetValue = vinylRotation.value + 360f,
+                animationSpec = tween(VINYL_SPIN_DURATION_MS, easing = LinearEasing),
+            )
+            vinylRotation.snapTo(vinylRotation.value % 360f)
+        }
+    }
 
     Box(
         modifier = modifier
@@ -1389,10 +1465,11 @@ private fun CircularArcPlayerArt(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(AppDimens.CircularSeekbarRingGap + AppDimens.CircularSeekbarThumbRadius)
-                .graphicsLayer(
-                    scaleX = artworkScale,
-                    scaleY = artworkScale,
-                ),
+                .graphicsLayer {
+                    scaleX = artworkScale
+                    scaleY = artworkScale
+                    rotationZ = vinylRotation.value
+                },
             shape = CircleShape,
             border = BorderStroke(AppDimens.BorderWidth, MaterialTheme.colorScheme.outline),
             color = MaterialTheme.colorScheme.surfaceVariant,
@@ -1404,8 +1481,51 @@ private fun CircularArcPlayerArt(
                 modifier = Modifier.fillMaxSize(),
                 shape = CircleShape,
                 iconPadding = AppDimens.ScreenPadding,
+                title = track?.title,
+                artist = track?.artist,
             )
         }
+        if (vinylMode) {
+            VinylOverlay(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(AppDimens.CircularSeekbarRingGap + AppDimens.CircularSeekbarThumbRadius)
+                    .graphicsLayer {
+                        scaleX = artworkScale
+                        scaleY = artworkScale
+                    },
+            )
+        }
+    }
+}
+
+/** Grooves, a centre label and a fixed light sheen drawn over the spinning cover (vinyl mode). */
+@Composable
+private fun VinylOverlay(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val radius = size.minDimension / 2f
+        val grooveStep = AppDimens.VinylGrooveStep.toPx()
+        val grooveWidth = AppDimens.VinylGrooveWidth.toPx()
+        var r = radius * VINYL_LABEL_FRACTION * 2f
+        while (r < radius) {
+            drawCircle(color = AppColors.VinylCoverGroove, radius = r, style = Stroke(width = grooveWidth))
+            r += grooveStep
+        }
+        drawCircle(
+            brush = Brush.sweepGradient(
+                0f to Color.Transparent,
+                0.20f to Color.Transparent,
+                0.25f to AppColors.VinylCoverSheen,
+                0.32f to Color.Transparent,
+                0.70f to Color.Transparent,
+                0.75f to AppColors.VinylCoverSheenSoft,
+                0.82f to Color.Transparent,
+                1f to Color.Transparent,
+            ),
+            radius = radius,
+        )
+        drawCircle(color = AppColors.VinylCoverSpindleRing, radius = radius * VINYL_LABEL_FRACTION * 1.2f)
+        drawCircle(color = AppColors.VinylCoverSpindle, radius = radius * VINYL_LABEL_FRACTION)
     }
 }
 
@@ -1472,3 +1592,8 @@ private fun SilentMusicVideoBackground(
         modifier = modifier,
     )
 }
+
+private const val FOCUS_CONTROLS_IDLE_MS = 3_000L
+private const val FOCUS_CONTROLS_TOUCHABLE_ALPHA = 0.5f
+private const val VINYL_SPIN_DURATION_MS = 18_000
+private const val VINYL_LABEL_FRACTION = 0.09f

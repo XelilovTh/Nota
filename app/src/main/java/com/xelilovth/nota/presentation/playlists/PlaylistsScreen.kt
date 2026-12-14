@@ -571,6 +571,8 @@ private fun CustomPlaylistRow(
                 trackUri = coverTrack?.uri,
                 modifier = Modifier.size(AppDimens.ArtworkSmallSize),
                 artworkUrl = coverTrack?.artworkUrl,
+                title = coverTrack?.title,
+                artist = coverTrack?.artist,
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(

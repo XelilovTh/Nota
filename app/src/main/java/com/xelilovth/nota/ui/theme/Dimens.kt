@@ -20,6 +20,10 @@ object AppDimens {
     val IconSizeSmall = 18.dp
     val IconSizeMedium = 24.dp
     val IconSizeLarge = 28.dp
+    val FavoriteBurstRadius = 14.dp
+    val FavoriteBurstDotRadius = 3.dp
+    val VinylGrooveStep = 4.dp
+    val VinylGrooveWidth = 1.dp
     val PlayerArtworkFraction = 0.78f
     val PlayerArtworkSize = 240.dp
     val CircularSeekbarStroke = 3.dp

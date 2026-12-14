@@ -94,6 +94,8 @@ fun MiniPlayer(
                         trackUri = track.uri,
                         artworkUrl = track.artworkUrl,
                         modifier = Modifier.size(AppDimens.ArtworkSmallSize),
+                        title = track.title,
+                        artist = track.artist,
                     )
                     Column(Modifier.weight(1f)) {
                         Text(

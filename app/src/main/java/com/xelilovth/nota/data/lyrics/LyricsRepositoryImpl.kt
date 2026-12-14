@@ -245,29 +245,29 @@ class LyricsRepositoryImpl @Inject constructor(
                 )
                 put(
                     "generationConfig",
-                    JSONObject().put("temperature", 0.1),
+                    JSONObject().put(
+                        "thinkingConfig",
+                        JSONObject().put("thinkingLevel", "low"),
+                    ),
                 )
             }
 
-            val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${Uri.encode(trimmedKey)}"
-            val responseJson = try {
-                postJson(url, requestBody)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
-            } ?: return@withContext null
+            val responseJson = postGeminiWithModelChain(trimmedKey, requestBody)
+                ?: return@withContext null
 
-            val rawText = responseJson
+            val parts = responseJson
                 .optJSONArray("candidates")
                 ?.optJSONObject(0)
                 ?.optJSONObject("content")
                 ?.optJSONArray("parts")
-                ?.optJSONObject(0)
-                ?.optString("text")
-                ?.trim()
-                ?.takeIf { it.isNotBlank() }
                 ?: return@withContext null
+            val rawText = buildString {
+                for (i in 0 until parts.length()) {
+                    val part = parts.optJSONObject(i) ?: continue
+                    if (part.optBoolean("thought", false)) continue
+                    append(part.optString("text"))
+                }
+            }.trim().takeIf { it.isNotBlank() } ?: return@withContext null
 
             val cleaned = normalizeLrcOutput(rawText)
             if (cleaned.isBlank()) return@withContext null
@@ -891,7 +891,42 @@ class LyricsRepositoryImpl @Inject constructor(
         return withoutEnd.joinToString("\n")
     }
 
-    private fun postJson(url: String, body: JSONObject): JSONObject? {
+    /**
+     * Tries each model in [GEMINI_MODELS] in order (same chain as Nota for Windows).
+     * 503/429/500 and network errors are retried once after a short pause, then the next model is tried;
+     * 404 (model retired) moves straight to the next model; 400/401/403 stop the chain because the key or request is wrong.
+     */
+    private suspend fun postGeminiWithModelChain(apiKey: String, body: JSONObject): JSONObject? {
+        val payload = body.toString()
+        for (model in GEMINI_MODELS) {
+            for (attempt in 0 until GEMINI_ATTEMPTS_PER_MODEL) {
+                val result = try {
+                    postGemini(model, apiKey, payload)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: IOException) {
+                    GeminiResult.Retry
+                }
+                when (result) {
+                    is GeminiResult.Success -> return result.json
+                    GeminiResult.Fatal -> return null
+                    GeminiResult.NextModel -> break
+                    GeminiResult.Retry -> if (attempt == 0) delay(GEMINI_RETRY_DELAY_MS)
+                }
+            }
+        }
+        return null
+    }
+
+    private sealed interface GeminiResult {
+        data class Success(val json: JSONObject) : GeminiResult
+        data object Retry : GeminiResult
+        data object NextModel : GeminiResult
+        data object Fatal : GeminiResult
+    }
+
+    private fun postGemini(model: String, apiKey: String, payload: String): GeminiResult {
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = GEMINI_CONNECT_TIMEOUT_MS
@@ -899,15 +934,23 @@ class LyricsRepositoryImpl @Inject constructor(
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=UTF-8")
             setRequestProperty("Accept", "application/json")
+            setRequestProperty("x-goog-api-key", apiKey)
         }
         return try {
             connection.outputStream.bufferedWriter(Charsets.UTF_8).use { writer ->
-                writer.write(body.toString())
+                writer.write(payload)
             }
-            val status = connection.responseCode
-            if (status !in 200..299) return null
-            val responseText = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            runCatching { JSONObject(responseText) }.getOrNull()
+            when (val status = connection.responseCode) {
+                in 200..299 -> {
+                    val responseText = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    runCatching { JSONObject(responseText) }.getOrNull()
+                        ?.let { GeminiResult.Success(it) }
+                        ?: GeminiResult.Retry
+                }
+                429, 500, 503 -> GeminiResult.Retry
+                HttpURLConnection.HTTP_NOT_FOUND -> GeminiResult.NextModel
+                else -> if (status in 400..499) GeminiResult.Fatal else GeminiResult.Retry
+            }
         } finally {
             connection.disconnect()
         }
@@ -1159,6 +1202,11 @@ class LyricsRepositoryImpl @Inject constructor(
         const val GEMINI_CONNECT_TIMEOUT_MS = 15_000
         const val GEMINI_READ_TIMEOUT_MS = 90_000
         const val MAX_GEMINI_INLINE_BYTES = 15 * 1024 * 1024
+        const val GEMINI_ATTEMPTS_PER_MODEL = 2
+        const val GEMINI_RETRY_DELAY_MS = 4_000L
+
+        /** Tried in order. 3.1 Flash-Lite is the stable, fast default; the preview models often answer 503 under load. */
+        val GEMINI_MODELS = listOf("gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-3.5-flash")
         const val CACHE_TTL_MS = 6 * 60 * 60 * 1_000L
         const val MISS_CACHE_TTL_MS = 10 * 60 * 1_000L
         const val MIN_MATCH_SCORE = 75
