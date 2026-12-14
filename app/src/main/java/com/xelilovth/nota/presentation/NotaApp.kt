@@ -143,6 +143,9 @@ fun NotaApp() {
     val libraryViewModel: LibraryViewModel = hiltViewModel()
     val settingsViewModel: SettingsViewModel = hiltViewModel()
     val appSettings by settingsViewModel.settings.collectAsStateWithLifecycle()
+    val ambientArtworkUrl by remember(playerViewModel) {
+        playerViewModel.playbackState.map { it.track?.artworkUrl }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = null)
     val showTabs = currentRoute in AppRoute.bottomTabs
     val hazeState = remember { HazeState() }
     val modalOverlayTracker = remember { ModalOverlayTracker() }
@@ -194,6 +197,7 @@ fun NotaApp() {
                     trackId = ambientState.second,
                     trackUri = ambientState.third,
                     colorful = appSettings.colorfulBackground,
+                    artworkUrl = ambientArtworkUrl,
                     modifier = Modifier.fillMaxSize(),
                 )
                 NavHost(
@@ -360,6 +364,7 @@ fun NotaApp() {
                             trackId = bgState.second,
                             trackUri = bgState.third,
                             colorful = appSettings.colorfulBackground,
+                            artworkUrl = ambientArtworkUrl,
                             modifier = Modifier.fillMaxSize(),
                         )
                         NowPlayingScreen(

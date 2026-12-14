@@ -189,7 +189,7 @@ fun LibraryScreen(
                                 Text("Library", style = MaterialTheme.typography.headlineMedium)
                                 Text(
                                     when (libraryView) {
-                                        LibraryView.SONGS -> "${sortedTracks.size} tracks"
+                                        LibraryView.SONGS -> if (sortedTracks.size == 1) "1 track" else "${sortedTracks.size} tracks"
                                         LibraryView.ALBUMS -> if (groups.size == 1) "1 album" else "${groups.size} albums"
                                         LibraryView.ARTISTS -> if (groups.size == 1) "1 artist" else "${groups.size} artists"
                                     },

@@ -1435,9 +1435,14 @@ private fun CircularArcPlayerArt(
             val glowAlpha = (haloAlpha + bassBoost * BASS_HALO_ALPHA).coerceAtMost(1f)
             if (glowAlpha > 0.01f) {
                 val glowRadius = diameter * (0.54f + bassBoost * BASS_HALO_GROWTH)
+                // Full strength up to the cover's edge, then fading out: the cover hides the centre, so a
+                // centre-out gradient left almost nothing visible around it.
+                val glowColor = AppColors.AccentGlow.copy(alpha = glowAlpha)
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(AppColors.AccentGlow.copy(alpha = glowAlpha), Color.Transparent),
+                        0f to glowColor,
+                        HALO_SOLID_STOP to glowColor,
+                        1f to Color.Transparent,
                         center = Offset(size.width / 2f, size.height / 2f),
                         radius = glowRadius,
                     ),
@@ -1623,3 +1628,4 @@ private const val BASS_SMOOTHING = 0.3f
 private const val BASS_FRAME_MS = 33L
 private const val BASS_HALO_ALPHA = 0.45f
 private const val BASS_HALO_GROWTH = 0.08f
+private const val HALO_SOLID_STOP = 0.78f

@@ -157,6 +157,7 @@ fun BreathingAmbientBackground(
     trackUri: String?,
     modifier: Modifier = Modifier,
     colorful: Boolean = false,
+    artworkUrl: String? = null,
 ) {
     val backgroundColor = MaterialTheme.colorScheme.background
     val glassColors = LocalGlassColors.current
@@ -179,14 +180,18 @@ fun BreathingAmbientBackground(
         0.5f + (infiniteBreath - 0.5f) * breathWeightState.value
     }
 
-    var artworkBitmap by remember(trackId, trackUri) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(trackId, trackUri) {
+    // Online tracks have no local file to read a thumbnail from; in colourful mode their cover URL is used,
+    // otherwise the colourful option would do nothing for streamed music. The monochrome default is unchanged.
+    val remoteUrl = artworkUrl.takeIf { colorful }
+    var artworkBitmap by remember(trackId, trackUri, remoteUrl) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(trackId, trackUri, remoteUrl) {
         if (trackUri == null) {
             artworkBitmap = null
             return@LaunchedEffect
         }
         artworkBitmap = withContext(Dispatchers.IO) {
-            loadSmallArtworkThumbnail(context, trackUri)?.asImageBitmap()
+            (loadSmallArtworkThumbnail(context, trackUri) ?: remoteUrl?.let(::loadRemoteArtwork))
+                ?.asImageBitmap()
         }
     }
 

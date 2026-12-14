@@ -193,7 +193,7 @@ private fun loadEmbeddedArtwork(context: Context, uri: Uri): Bitmap? {
     }
 }
 
-private fun loadRemoteArtwork(url: String): Bitmap? = runCatching {
+internal fun loadRemoteArtwork(url: String): Bitmap? = runCatching {
     val connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
         connectTimeout = 8_000
         readTimeout = 10_000
